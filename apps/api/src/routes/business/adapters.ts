@@ -1,0 +1,43 @@
+/**
+ * COUTURE avec les autres zones. Tout appel à un module d'une autre zone passe par CE fichier :
+ * si une signature change, c'est le seul endroit à corriger.
+ */
+import type { Bindings } from '../../env';
+import { getSupabaseAdmin } from '../../auth/index';
+import { createAiService } from '../../ai/index';
+import { indexCatalogItem } from '../../ai/search';
+import { getBotAccess } from '../../bot/access';
+import { confirmPaymentReceived, sendBusinessReply, resumeBot } from '../../engine/index';
+import { startConnection, getConnectionStatus } from '../../whatsapp/index';
+import type { AiService, BotAccess } from '@template/shared';
+
+export const aiService = (env: Bindings): AiService => createAiService(env);
+export const reindexItem = (env: Bindings, itemId: string): Promise<void> => indexCatalogItem(env, itemId).then(() => undefined);
+export const botAccess = (env: Bindings, botId: string): Promise<BotAccess> => getBotAccess(env, botId);
+
+type Who = { businessId: string; userId?: string };
+
+/** Passe la commande en « payée », enregistre paid_at et prévient le client sur WhatsApp (moteur). */
+export const markPaymentReceived = (env: Bindings, a: Who & { orderId: string }) =>
+  confirmPaymentReceived(env, a.orderId, { businessId: a.businessId, userId: a.userId });
+export const businessReply = (env: Bindings, a: Who & { conversationId: string; text: string }) =>
+  sendBusinessReply(env, a.conversationId, a.text, { businessId: a.businessId, userId: a.userId });
+export const resumeBotFor = (env: Bindings, a: Who & { conversationId: string }) =>
+  resumeBot(env, a.conversationId, { businessId: a.businessId, userId: a.userId });
+
+/** Le moteur raisonne par bot : on retrouve le bot de l'entreprise (1 bot par entreprise), filtré par business_id. */
+async function botIdOf(env: Bindings, businessId: string): Promise<string> {
+  const { data, error } = await getSupabaseAdmin(env).from('bots').select('id').eq('business_id', businessId).limit(1).maybeSingle();
+  if (error) throw new Error(`Lecture du bot impossible : ${error.message}`);
+  if (!data) throw new Error('Aucun bot pour cette entreprise');
+  return (data as { id: string }).id;
+}
+
+export const beginWhatsappConnection = async (env: Bindings, a: Who): Promise<{ url: string }> => {
+  const r = await startConnection(env, await botIdOf(env, a.businessId));
+  return { url: r.authUrl };
+};
+export const whatsappStatus = async (env: Bindings, a: Who): Promise<{ connected: boolean; status: string; phoneNumber?: string }> => {
+  const s = await getConnectionStatus(env, await botIdOf(env, a.businessId));
+  return { connected: s.status === 'connected', status: s.status, phoneNumber: s.phoneNumber };
+};

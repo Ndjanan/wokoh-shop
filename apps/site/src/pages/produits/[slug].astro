@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import ProductImage from '../../components/ProductImage.astro';
+import { client } from '../../config/client';
+import { products } from '../../lib/store';
+import Icon from '../../components/Icon.astro';
+import { fcfa, waLink, abs } from '../../lib/utils';
+export function getStaticPaths() { return products.map((p) => ({ params: { slug: p.slug }, props: { p } })); }
+const { p } = Astro.props;
+const url = abs(`/produits/${p.slug}/`);
+const similar = products.filter((x) => x.category === p.category && x.slug !== p.slug).slice(0, 4);
+const msg = `Bonjour ${client.businessName}, je suis intéressé(e) par « ${p.name} »${p.price > 0 ? ` (${fcfa(p.price)})` : ''}. ${url}`;
+---
+<Base noFab title={p.name} image={p.image} description={p.price > 0 ? `${p.description} ${fcfa(p.price)}.` : p.description} jsonLd={{ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description, category: p.category, offers: p.price > 0 ? { '@type': 'Offer', price: p.price, priceCurrency: 'XAF', availability: p.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url } : undefined }}>
+<div class="w"><p class="crumb"><a href="/boutique/">Boutique</a> / {p.category}</p>
+<div class="pd"><div class="ph"><ProductImage p={p} /></div>
+<div class="info"><h1>{p.name}</h1><div class:list={['price', { ask: p.price <= 0 }]}>{fcfa(p.price)}{p.oldPrice && p.oldPrice > p.price && <s>{fcfa(p.oldPrice)}</s>}</div>{p.description && <p class="lead">{p.description}</p>}
+{p.sizes.length > 0 && <><span class="lbl" id="szl">Taille</span><div class="sz" id="sz" role="group" aria-labelledby="szl">{p.sizes.map((s) => <button type="button" class="szb" data-s={s}>{s}</button>)}</div><p class="szmsg" id="szmsg" aria-live="polite"></p></>}
+<p class={p.available ? 'stock' : 'stock off'}><i></i>{p.available ? 'Disponible' : 'Indisponible pour le moment'}</p>
+<div class="bt">{p.available && <button class="btn" type="button" data-add={p.slug} data-name={p.name} data-price={p.price} data-img={p.image || ''} data-sizes={p.sizes.length ? '1' : '0'} data-pick={p.sizes.length ? '1' : '0'}><Icon name="cart" />Ajouter au panier</button>}<a class="btn wa" id="wa" href={waLink(msg)} data-wa={waLink('')} data-msg={msg} target="_blank" rel="noopener"><Icon name="whatsapp" />Commander</a><button class="btn o" id="sh" data-url={url} data-t={p.name}>Partager</button></div>
+<div class="acc">{p.features.length > 0 && <details open><summary>Caractéristiques</summary><ul>{p.features.map((f) => <li>{f}</li>)}</ul></details>}<details><summary>Commande et retrait</summary><p>La commande se fait sur WhatsApp : on confirme la disponibilité, puis on convient du retrait ou de la livraison. Retrait en boutique : {client.address}, {client.hours}.</p></details></div></div></div>
+{similar.length > 0 && <section><div class="sh"><h2>Dans la même catégorie</h2></div><div class="grid">{similar.map((x) => <ProductCard p={x} />)}</div></section>}</div>
+<div class="obar"><b>{fcfa(p.price)}</b><a class="btn wa" id="wa2" href={waLink(msg)} target="_blank" rel="noopener">Commander</a></div>
+<script>
+const b = document.getElementById('sh') as HTMLButtonElement;
+b.addEventListener('click', async () => { const u = b.dataset.url!; try { if (navigator.share) await navigator.share({ title: b.dataset.t, url: u }); else { await navigator.clipboard.writeText(u); b.textContent = 'Lien copié'; } } catch {} });
+const wa = document.getElementById('wa') as HTMLAnchorElement;
+document.getElementById('sz')?.addEventListener('click', (e) => {
+  const t = (e.target as HTMLElement).closest('.szb') as HTMLElement | null; if (!t) return;
+  document.querySelectorAll('.szb').forEach((x) => x.classList.toggle('on', x === t)); document.getElementById('szmsg')!.textContent = '';
+  const h = wa.dataset.wa! + encodeURIComponent(wa.dataset.msg! + ' Taille : ' + t.dataset.s + '.');
+  wa.href = h; (document.getElementById('wa2') as HTMLAnchorElement).href = h;
+});
+</script></Base>

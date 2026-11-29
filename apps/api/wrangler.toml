@@ -1,0 +1,103 @@
+# =============================================================================
+# API — Cloudflare Workers (IA-1)
+#
+# Environnements :
+#   (défaut)       = DEV    -> `wrangler dev`, `wrangler deploy`  (worker « assistant-api-dev »)
+#   [env.prod]     = PROD   -> `wrangler deploy --env prod`       (worker « assistant-api »)
+# Wrangler n'hérite PAS les bindings entre environnements : chacun est redéclaré.
+#
+# RIEN de secret ici. Les secrets se posent avec `wrangler secret put <NOM> [--env prod]`
+# (ou dans apps/api/.dev.vars en local). Liste : apps/api/.dev.vars.example.
+#
+# Pré-requis une seule fois (remplacer les REPLACE_* par les identifiants créés) :
+#   wrangler kv namespace create CACHE            (+ --env prod)
+#   wrangler queues create assistant-incoming-messages-dev
+#   wrangler queues create assistant-incoming-messages-dlq-dev
+#   wrangler queues create assistant-incoming-messages        (prod)
+#   wrangler queues create assistant-incoming-messages-dlq    (prod)
+#
+# ⚠ Plan Cloudflare : le plan GRATUIT limite le KV à 1 000 écritures/jour (la limitation
+#   de débit en consomme une par message). Prévoir « Workers Paid » en production.
+# =============================================================================
+name = "assistant-api-dev"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[vars]
+APP_ENV = "dev"
+SUPABASE_URL = "https://REPLACE_WITH_DEV_PROJECT_REF.supabase.co"
+CORS_ORIGIN = "http://localhost:5173"
+PUBLIC_DASHBOARD_URL = "http://localhost:5173"
+FREELLM_BASE_URL = "https://REPLACE_WITH_LLM_BASE_URL/v1"
+
+# Workers AI (transcription, embeddings...). Accès distant même en `wrangler dev`.
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "REPLACE_WITH_DEV_KV_ID"
+
+# --- File des messages WhatsApp entrants -------------------------------------
+[[queues.producers]]
+binding = "INCOMING_MESSAGES"
+queue = "assistant-incoming-messages-dev"
+
+[[queues.consumers]]
+queue = "assistant-incoming-messages-dev"
+max_batch_size = 10
+max_batch_timeout = 2
+max_retries = 3
+dead_letter_queue = "assistant-incoming-messages-dlq-dev"
+
+# --- Tâches planifiées (handler `scheduled` -> cron/index.ts, IA-5) ----------
+# Toutes les 15 min : rappels de rendez-vous, relances d'impayés, suspension après grâce.
+# Chaque jour à 03:00 UTC (04:00 au Cameroun) : renouvellements, purge, rapports admin.
+[triggers]
+crons = ["*/15 * * * *", "0 3 * * *"]
+
+# Stockage optionnel d'images sur R2 (par défaut : Supabase Storage, rien à activer).
+# [[r2_buckets]]
+# binding = "IMAGES"
+# bucket_name = "assistant-images-dev"
+
+# =============================================================================
+# PRODUCTION
+# =============================================================================
+[env.prod]
+name = "assistant-api"
+
+[env.prod.observability]
+enabled = true
+
+[env.prod.vars]
+APP_ENV = "prod"
+SUPABASE_URL = "https://REPLACE_WITH_PROD_PROJECT_REF.supabase.co"
+CORS_ORIGIN = "https://REPLACE_WITH_DASHBOARD_DOMAIN"
+PUBLIC_DASHBOARD_URL = "https://REPLACE_WITH_DASHBOARD_DOMAIN"
+FREELLM_BASE_URL = "https://REPLACE_WITH_LLM_BASE_URL/v1"
+
+[env.prod.ai]
+binding = "AI"
+
+[[env.prod.kv_namespaces]]
+binding = "CACHE"
+id = "REPLACE_WITH_PROD_KV_ID"
+
+[[env.prod.queues.producers]]
+binding = "INCOMING_MESSAGES"
+queue = "assistant-incoming-messages"
+
+[[env.prod.queues.consumers]]
+queue = "assistant-incoming-messages"
+max_batch_size = 10
+max_batch_timeout = 2
+max_retries = 3
+dead_letter_queue = "assistant-incoming-messages-dlq"
+
+[env.prod.triggers]
+crons = ["*/15 * * * *", "0 3 * * *"]

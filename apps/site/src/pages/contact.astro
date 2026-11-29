@@ -1,0 +1,9 @@
+---
+import Base from '../layouts/Base.astro';
+import { client } from '../config/client';
+import { waLink } from '../lib/utils';
+---
+<Base title="Contact"><div class="prose"><h1>Contact</h1><p>Le plus rapide : un message WhatsApp. On répond pendant les horaires d’ouverture.</p>
+<p style="margin:20px 0 8px"><a class="btn wa" href={waLink(`Bonjour ${client.businessName} !`)} target="_blank" rel="noopener">Écrire sur WhatsApp</a></p>
+<dl class="contact"><div><dt>Boutique</dt><dd>{client.address}</dd></div><div><dt>Horaires</dt><dd>{client.hours}</dd></div><div><dt>E-mail</dt><dd><a href={`mailto:${client.email}`}>{client.email}</a></dd></div>
+{client.socials.length > 0 && <div><dt>Réseaux</dt><dd><ul class="list">{client.socials.map((s) => <li><a href={s.url}>{s.label}</a></li>)}</ul></dd></div>}</dl></div></Base>

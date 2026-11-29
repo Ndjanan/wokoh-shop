@@ -1,0 +1,6 @@
+---
+import Base from '../layouts/Base.astro';
+import { faqs } from '../lib/store';
+const ld = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) };
+---
+<Base title="FAQ" jsonLd={ld}><div class="prose"><h1>Questions fréquentes</h1><p style="margin-bottom:24px">Une autre question ? Écrivez-nous sur WhatsApp.</p>{faqs.map((f) => <details class="fq"><summary>{f.q}</summary><p>{f.a}</p></details>)}</div></Base>

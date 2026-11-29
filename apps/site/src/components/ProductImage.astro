@@ -1,0 +1,65 @@
+---
+// Mise en scène de studio quand le produit n'a pas de photo. Une photo du tableau de bord la remplace automatiquement.
+const { p } = Astro.props;
+const c = p.color || '#BDB6AE';
+const id = 'g' + String(p.slug).replace(/[^a-z0-9]/gi, '').slice(0, 24);
+const light = `color-mix(in srgb, ${c} 70%, #ffffff)`;
+const bg0 = `color-mix(in srgb, ${c} 10%, #ffffff)`;
+const bg1 = `color-mix(in srgb, ${c} 22%, #d9d3cc)`;
+---
+{p.image ? <img src={p.image} alt={p.name} loading="lazy" width="600" height="750" /> :
+<svg viewBox="0 0 200 250" preserveAspectRatio="xMidYMid slice" role="img" aria-label={p.name}>
+  <defs>
+    <radialGradient id={id + 'b'} cx="50%" cy="38%" r="75%"><stop offset="0" stop-color={bg0}/><stop offset="1" stop-color={bg1}/></radialGradient>
+    <linearGradient id={id + 'p'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={light}/><stop offset="1" stop-color={c}/></linearGradient>
+    <radialGradient id={id + 's'} cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#14110F" stop-opacity=".32"/><stop offset="1" stop-color="#14110F" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="200" height="250" fill={`url(#${id}b)`}/>
+  <rect y="170" width="200" height="80" fill="#14110F" opacity=".05"/>
+  <ellipse cx="100" cy="176" rx="82" ry="9" fill={`url(#${id}s)`}/>
+  <g transform="translate(0 38)">
+  {(p.shape === 'shoe') && <g>
+    <path d="M24 126h158q6 0 6 6v2q0 8-8 8H32q-8 0-8-8z" fill="#fff"/>
+    <path d="M24 133h164" stroke="#14110F" stroke-opacity=".1" stroke-width="2"/>
+    <path d="M28 126V94q0-7 7-8l14-2q9-2 14-11l8-12q3-5 8-3l10 5q16 12 34 16l26 7q20 6 21 28v12z" fill={`url(#${id}p)`}/>
+    <path d="M148 126v-18q18 3 32 9 8 4 8 9z" fill="#14110F" opacity=".14"/>
+    <path d="M52 84q10-8 14-22l-3-1q-8 14-22 20z" fill="#14110F" opacity=".28"/>
+    <path d="M86 70l10 6M98 77l10 6M110 84l10 6M122 91l10 6" stroke="#fff" stroke-opacity=".9" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M60 96q40 8 90 4" stroke="#fff" stroke-opacity=".25" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>}
+  {(p.shape === 'heel') && <g>
+    <path d="M36 62h20q6 0 8 6l4 26q3 16 24 20l50 9q18 3 20 14-2 6-14 7l-42-2q-34-2-48-26z" fill={`url(#${id}p)`}/>
+    <path d="M52 62q8 4 12 20l-12 6z" fill="#14110F" opacity=".1"/>
+    <path d="M42 124h10l-3 22q0 3-3 3t-3-3z" fill={c}/>
+    <path d="M70 138q34 12 80 10" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>}
+  {(p.shape === 'sandal') && <g>
+    <path d="M22 132q0-10 12-12l120-14q22-2 30 8 4 10-8 14l-120 20q-30 4-34-16z" fill="#fff"/>
+    <path d="M70 118q8-42 38-44l14 30z" fill={`url(#${id}p)`}/>
+    <path d="M118 106q22-18 44-8l8 14z" fill={`url(#${id}p)`}/>
+  </g>}
+  {(p.shape === 'bag') && <g>
+    <path d="M70 76q0-34 30-34t30 34" fill="none" stroke={c} stroke-width="9" stroke-linecap="round"/>
+    <path d="M44 76h112q6 0 7 6l7 64q1 6-6 6H36q-7 0-6-6l7-64q1-6 7-6z" fill={`url(#${id}p)`}/>
+    <path d="M44 76h112q6 0 7 6l1 10H36l1-10q1-6 7-6z" fill="#14110F" opacity=".16"/>
+    <rect x="90" y="88" width="20" height="16" rx="3" fill="#fff" opacity=".85"/>
+  </g>}
+  {(p.shape === 'belt') && <g>
+    <path d="M24 80h152v32H24z" fill={`url(#${id}p)`}/>
+    <path d="M24 80h152M24 112h152" stroke="#14110F" stroke-opacity=".15" stroke-width="3"/>
+    <rect x="76" y="70" width="40" height="52" rx="7" fill="none" stroke="#fff" stroke-width="7"/>
+    <path d="M96 84v24" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="140" cy="96" r="3" fill="#14110F" opacity=".35"/><circle cx="156" cy="96" r="3" fill="#14110F" opacity=".35"/>
+  </g>}
+  {(p.shape === 'glasses') && <g>
+    <path d="M28 80h144" stroke={c} stroke-width="7" stroke-linecap="round"/>
+    <path d="M30 84h60q6 0 5 8-2 24-20 26-26 2-40-12-6-8-5-22z" fill={`url(#${id}p)`}/>
+    <path d="M170 84h-60q-6 0-5 8 2 24 20 26 26 2 40-12 6-8 5-22z" fill={`url(#${id}p)`}/>
+    <path d="M42 94q10-4 22-2M122 94q10-4 22-2" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>}
+  {(p.shape === 'accessory') && <g>
+    <rect x="52" y="52" width="96" height="96" rx="6" fill="#fff" opacity=".75"/>
+    <text x="100" y="116" text-anchor="middle" font-size="52" fill={c} font-family="Georgia,serif">{p.name[0]}</text>
+  </g>}
+  </g>
+</svg>}

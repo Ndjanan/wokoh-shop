@@ -1,0 +1,5 @@
+/* Apparence propre à {{NAME}} : surcharge la feuille de style du modèle (apps/site/src/styles/global.css). */
+/* Les couleurs principales se règlent dans site.config.ts ; ici : polices, arrondis, détails. */
+:root {
+  /* --radius: 16px; */
+}

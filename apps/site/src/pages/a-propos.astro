@@ -1,0 +1,5 @@
+---
+import Base from '../layouts/Base.astro';
+import { client } from '../config/client';
+---
+<Base title="À propos"><div class="prose"><h1>À propos</h1><p>{client.description}</p><h2>Notre approche</h2><p>Une sélection resserrée, des prix affichés clairement et un échange direct sur WhatsApp pour vous conseiller sur la taille, l’usage et le budget.</p><h2>Où nous trouver</h2><p>{client.address}. {client.hours}.</p><p style="margin-top:24px"><a class="btn" href="/contact/">Nous contacter</a></p></div></Base>

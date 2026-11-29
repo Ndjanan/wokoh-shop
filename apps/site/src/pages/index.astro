@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import ProductCard from '../components/ProductCard.astro';
+import Icon from '../components/Icon.astro';
+import { client } from '../config/client';
+import { products, categories, catSlug } from '../lib/store';
+import { waLink } from '../lib/utils';
+const ranked = [...products].sort((a, b) => b.popularity - a.popularity);
+const featured = ranked.slice(0, 4);
+const deals = products.filter((p) => p.oldPrice && p.oldPrice > p.price && p.available).slice(0, 3);
+const cover = (c: string) => client.categoryImages[c] || ranked.find((p) => p.category === c)?.image || '';
+const [b1, b2] = client.banners;
+const revs = client.reviews;
+---
+<Base jsonLd={{ '@context': 'https://schema.org', '@type': 'Store', name: client.businessName, description: client.description, url: client.websiteUrl, address: { '@type': 'PostalAddress', addressLocality: client.city, addressCountry: 'CM' } }}>
+<section class="hero" style="padding:0"><div class="w"><div>
+<span class="lab">{client.hero.label}</span><h1>{client.hero.title}</h1><p class="lead">{client.hero.text}</p>
+<a class="btn" href="/boutique/">{client.hero.button}<Icon name="arrow" /></a>
+{client.hero.proof && <div class="proof"><i><Icon name="whatsapp" size={20} /></i>{client.hero.proof}</div>}</div>
+<div class="stage"><span class="dots"></span><div class="im"><img src={client.hero.image} alt={client.businessName} width="900" height="830" fetchpriority="high" /></div></div></div></section>
+
+<div class="strip"><div class="w"><div class="box" style={`--n:${Math.min(categories.length, 7)}`}>{categories.slice(0, 7).map((c) => { const img = cover(c); return <a href={`/boutique/?cat=${catSlug(c)}`}><span class="th">{img ? <img src={img} alt="" loading="lazy" width="54" height="54" /> : <Icon name={client.categoryIcons[c] || 'tag'} size={26} />}</span>{c}</a>; })}</div></div></div>
+
+<section><div class="w"><div class="sh"><div><span class="lab">Nos produits</span><h2>Notre sélection</h2></div><a class="btn o" href="/boutique/">Voir tous les produits<Icon name="right" size={14} /></a></div>
+<div class="grid">{featured.map((p) => <ProductCard p={p} />)}</div></div></section>
+
+{b1 && <section><div class="w"><div class="bn"><div class="tx"><span class="lab">{b1.label}</span><h3>{b1.title}</h3><p>{b1.text}</p><a class="btn wh" href="/boutique/">{b1.button}<Icon name="arrow" /></a></div><div class="im"><img src={b1.image} alt="" loading="lazy" width="700" height="400" /></div></div></div></section>}
+
+<section><div class="w"><div class="why"><div><span class="lab">{client.why.label}</span><h2>{client.why.title}</h2></div>
+<div class="fs">{client.trust.map((t) => <div class="f"><i><Icon name={t.icon} /></i><div><b>{t.title}</b><br /><span>{t.text}</span></div></div>)}</div></div>
+<div class="cta"><div class="im"><img src={client.cta.image} alt="" loading="lazy" width="500" height="320" /></div><div class="tx"><h3>{client.cta.title}</h3><p>{client.cta.text}</p><a class="btn" href="/boutique/">{client.cta.button}<Icon name="arrow" /></a></div></div></div></section>
+
+{deals.length > 0 && <section><div class="w"><div class="sh"><div><span class="lab">Bonnes affaires</span><h2>Offres à durée limitée</h2></div><a class="btn o" href="/boutique/">Voir les offres<Icon name="right" size={14} /></a></div>
+<div class="grid g3">{deals.map((p) => <ProductCard p={p} deal />)}</div></div></section>}
+
+{b2 && <section><div class="w"><div class="bn alt"><div class="tx"><span class="lab">{b2.label}</span><h3>{b2.title}</h3><p>{b2.text}</p><a class="btn" href="/boutique/">{b2.button}<Icon name="arrow" /></a></div><div class="im"><img src={b2.image} alt="" loading="lazy" width="700" height="400" /></div></div></div></section>}
+
+<section class="rv"><div class="w"><span class="lab">Avis de nos clients</span><h2>Ils nous font confiance</h2>
+<div class="card2">{revs.length > 0 ? <><Icon name="quote" class="q" size={42} />{revs.map((r, i) => <div class="slide" hidden={i > 0}><blockquote>« {r.text} »</blockquote><div class="who"><i>{r.name[0]}</i><div><b>{r.name}</b>{r.role && <span>{r.role}</span>}</div></div></div>)}
+{revs.length > 1 && <div class="nav"><button type="button" id="rp" aria-label="Avis précédent"><Icon name="left" size={16} /></button><span class="dt">{revs.map((_, i) => <i class={i === 0 ? 'on' : ''}></i>)}</span><button type="button" id="rn" aria-label="Avis suivant"><Icon name="right" size={16} /></button></div>}</>
+: <><p class="empty">Aucun avis publié pour l’instant. Vous avez acheté chez nous ? Donnez votre avis, on le publiera ici.</p><a class="btn wa" href={waLink(`Bonjour ${client.businessName}, je souhaite laisser un avis : `)} target="_blank" rel="noopener"><Icon name="whatsapp" size={18} />Donner mon avis sur WhatsApp</a></>}</div></div></section>
+
+<section><div class="w"><div class="nl"><span class="env"><Icon name="mail" /></span><div><h3>{client.newsletter.title}</h3><p>{client.newsletter.text}</p></div>
+<form id="nlf"><input id="nle" type="email" required placeholder={client.newsletter.placeholder} aria-label={client.newsletter.placeholder} /><button class="btn" type="submit">{client.newsletter.button}</button></form><span class="pl"><Icon name="send" /></span></div></div></section>
+
+<script is:inline define:vars={{ wa: client.whatsappNumber, name: client.businessName }}>
+document.getElementById('nlf').addEventListener('submit',function(e){e.preventDefault();var m=document.getElementById('nle').value.trim();if(!m)return;window.open('https://wa.me/'+wa+'?text='+encodeURIComponent('Bonjour '+name+', je souhaite recevoir vos nouveautés et offres. Mon e-mail : '+m),'_blank','noopener')});
+var sl=document.querySelectorAll('.rv .slide'),dt=document.querySelectorAll('.rv .dt i'),ix=0;
+function go(n){ix=(n+sl.length)%sl.length;sl.forEach(function(s,i){s.hidden=i!==ix});dt.forEach(function(d,i){d.className=i===ix?'on':''})}
+var rp=document.getElementById('rp'),rn=document.getElementById('rn');if(rp){rp.onclick=function(){go(ix-1)};rn.onclick=function(){go(ix+1)}}
+</script>
+</Base>

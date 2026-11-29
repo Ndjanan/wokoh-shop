@@ -1,0 +1,22 @@
+# Copier en `.dev.vars` (ignoré par git) pour `wrangler dev`. JAMAIS de vraies clés dans ce fichier-exemple.
+# En production : `wrangler secret put NOM --env prod`.
+
+# --- Supabase (Project Settings > API) ---
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# --- Zernio (https://docs.zernio.com) ---
+ZERNIO_API_KEY=
+ZERNIO_WEBHOOK_SECRET=
+
+
+# --- Fournisseur LLM compatible OpenAI ---
+FREELLM_BASE_URL=
+FREELLM_API_KEY=
+
+# --- Exploitation ---
+ADMIN_ALERT_PHONE=+237600000000
+APP_ENV=dev
+CORS_ORIGIN=http://localhost:5173
+PUBLIC_DASHBOARD_URL=http://localhost:5173

@@ -1,0 +1,19 @@
+{
+  "id": "evt_1",
+  "event": "message.received",
+  "timestamp": "2026-11-23T08:00:03Z",
+  "message": {
+    "id": "66d4a1b2c3e4f5a6b7c8d9e1",
+    "conversationId": "conv-zid",
+    "platform": "whatsapp",
+    "platformMessageId": "wamid.IN1",
+    "direction": "incoming",
+    "text": "Bonjour, vous avez des robes ?",
+    "attachments": [],
+    "sender": { "id": "237670000001", "name": "Awa" },
+    "sentAt": "2026-11-23T08:00:01Z"
+  },
+  "conversation": { "id": "conv-zid", "status": "active" },
+  "account": { "id": "acc1", "accountId": "acc1", "profileId": "p1", "platform": "whatsapp" },
+  "profiles": [{ "id": "p1", "externalId": "m1" }]
+}

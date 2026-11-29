@@ -1,0 +1,14 @@
+---
+import ProductImage from './ProductImage.astro';
+import Icon from './Icon.astro';
+import { fcfa } from '../lib/utils';
+import { catSlug } from '../data/products';
+const { p, deal = false } = Astro.props;
+const pct = p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
+---
+<div class:list={['card', { deal }]} data-name={p.name.toLowerCase() + ' ' + p.keywords.join(' ')} data-catslug={catSlug(p.category)} data-price={p.price} data-pop={p.popularity} data-av={p.available ? 1 : 0}>
+  <a class="lk" href={`/produits/${p.slug}/`}><div class="ph">{pct > 0 && <span class="off">-{pct}%</span>}<ProductImage p={p} />{!p.available && <span class="tag">Indisponible</span>}</div>
+  <div class="ci"><small>{p.category}</small><h3>{p.name}</h3></div></a>
+  <div class="row"><span class="pr"><strong class:list={{ ask: p.price <= 0 }}>{fcfa(p.price)}</strong>{pct > 0 && <s>{fcfa(p.oldPrice)}</s>}</span>
+  <button class="add" type="button" data-add={p.slug} data-name={p.name} data-price={p.price} data-img={p.image || ''} data-sizes={p.sizes.length ? '1' : '0'} disabled={!p.available} aria-label={`Ajouter ${p.name} au panier`}><Icon name="cart" size={18} /></button></div>
+</div>

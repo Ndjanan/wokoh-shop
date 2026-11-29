@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import { products, categories, catSlug } from '../../lib/store';
+---
+<Base title="Boutique" description="Tous nos produits : mode femme, enfants, hommes, sandales et lingerie.">
+<div class="w pg"><h1>Boutique</h1>
+<div class="bar"><input id="q" type="search" aria-label="Rechercher" placeholder="Rechercher un produit" />
+<select id="sort" aria-label="Trier par"><option value="pop">Les plus demandés</option><option value="asc">Prix croissant</option><option value="desc">Prix décroissant</option></select>
+<label class="chk"><input id="av" type="checkbox" /> En stock seulement</label></div>
+<div class="chips" id="chips" role="group" aria-label="Catégories"><button type="button" class="chip" data-c="" aria-pressed="true">Tout</button>{categories.map((c) => <button type="button" class="chip" data-c={catSlug(c)} aria-pressed="false">{c}</button>)}</div>
+<p id="n" aria-live="polite"></p>
+<div class="grid" id="g">{products.map((p) => <ProductCard p={p} />)}</div>
+<p id="none" class="sub" hidden style="margin:24px 0">Aucun produit ne correspond. Essayez un autre mot ou changez de catégorie.</p></div><div style="height:8px"></div>
+<script>
+const g = document.getElementById('g')!;
+const cards = Array.from(g.children) as HTMLElement[];
+const $ = (id: string) => document.getElementById(id) as HTMLInputElement & HTMLSelectElement;
+const q = $('q'), sort = $('sort'), av = $('av');
+const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('.chip'));
+let catV = '';
+function setCat(v: string) { catV = v; chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.c === v))); }
+const sp = new URLSearchParams(location.search);
+q.value = sp.get('q') || ''; if (sp.get('focus')) q.focus(); setCat(chips.some((c) => c.dataset.c === sp.get('cat')) ? sp.get('cat')! : ''); sort.value = sp.get('sort') || 'pop'; av.checked = sp.get('av') === '1';
+function run() {
+  const t = q.value.trim().toLowerCase(), k = sort.value; let n = 0;
+  cards.sort((a, b) => k === 'asc' ? +a.dataset.price! - +b.dataset.price! : k === 'desc' ? +b.dataset.price! - +a.dataset.price! : +b.dataset.pop! - +a.dataset.pop!);
+  cards.forEach((c) => { g.appendChild(c); const ok = (!t || c.dataset.name!.includes(t)) && (!catV || c.dataset.catslug === catV) && (!av.checked || c.dataset.av === '1'); c.hidden = !ok; if (ok) n++; });
+  document.getElementById('n')!.textContent = n + ' produit' + (n > 1 ? 's' : '') + (catV || t ? ' trouvé' + (n > 1 ? 's' : '') : '');
+  document.getElementById('none')!.hidden = n > 0;
+  const p = new URLSearchParams(); if (t) p.set('q', q.value.trim()); if (catV) p.set('cat', catV); if (k !== 'pop') p.set('sort', k); if (av.checked) p.set('av', '1');
+  history.replaceState(null, '', p.toString() ? '?' + p : location.pathname);
+}
+let tm = 0; q.addEventListener('input', () => { clearTimeout(tm); tm = window.setTimeout(run, 150); });
+[sort, av].forEach((e) => e.addEventListener('change', run));
+chips.forEach((c) => c.addEventListener('click', () => { setCat(c.dataset.c!); run(); }));
+run();
+</script></Base>

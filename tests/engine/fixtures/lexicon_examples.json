@@ -1,0 +1,19 @@
+{
+  "greeting": ["Bonjour", "Bonsoir madame", "salut", "cc", "how far", "on dit quoi", "hello", "Bjr"],
+  "menu": ["menu", "aide", "help", "que pouvez-vous faire", "wetin you fit do"],
+  "catalog": ["vous avez quoi comme produits", "montre-moi vos modèles", "wetin you get for sell", "le catalogue svp", "tu as la robe en stock ?", "vos nouveautés"],
+  "order": ["je veux commander", "je vais prendre la robe", "i wan buy this one", "make i order", "ajoutez au panier", "je prends le pagne"],
+  "appointment": ["je veux prendre rdv", "réserver pour samedi", "i wan book for friday", "avez-vous des créneaux", "un rendez-vous demain"],
+  "cancel_appointment": ["annuler mon rendez-vous", "je veux annuler ma réservation", "supprimez mon rdv"],
+  "reschedule_appointment": ["reporter mon rdv", "décaler mon rendez-vous à lundi", "je veux changer mon rendez-vous"],
+  "recommend": ["que me conseillez-vous", "tu peux me recommander quelque chose", "je cherche un cadeau", "quoi prendre pour un mariage ?"],
+  "handover": ["je veux parler au patron", "passez-moi un humain", "commerçant", "i wan talk to somebody", "parler à quelqu'un", "je voudrais parler à la gérante"],
+  "stop": ["STOP", "arrêtez de m'écrire", "ne m'envoyez plus de messages", "désabonner", "stop les messages"],
+  "optin": ["START", "reprendre", "me réinscrire"],
+  "thanks": ["merci", "merci beaucoup", "thanks", "nickel", "super merci"],
+  "hours": ["vous ouvrez à quelle heure", "horaires ?", "c'est ouvert dimanche ?", "wetin time you dey open", "vous fermez à quelle heure"],
+  "address": ["votre adresse", "c'est où ?", "where you dey", "comment venir chez vous", "où êtes-vous situés"],
+  "payment_info": ["comment payer", "vous prenez orange money ?", "how i go pay", "numéro momo", "moyens de paiement"],
+  "delivery_info": ["vous livrez ?", "frais de livraison", "je peux retirer sur place ?", "livraison à Douala"],
+  "price_question": ["c'est combien", "na how much", "le prix de la robe", "ça coûte combien", "how much"]
+}

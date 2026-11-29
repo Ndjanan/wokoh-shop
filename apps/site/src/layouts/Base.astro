@@ -1,0 +1,102 @@
+---
+import { client, clientThemeCss, onColor } from '../config/client';
+import { waLink, abs } from '../lib/utils';
+import { categories, catSlug } from '../lib/store';
+import Icon from '../components/Icon.astro';
+import '@fontsource-variable/plus-jakarta-sans';
+import '../styles/global.css';
+const { title, description = client.description, jsonLd, image, noFab = false } = Astro.props;
+const full = title ? `${title} | ${client.businessName}` : `${client.businessName} — ${client.tagline}`;
+const url = abs(Astro.url.pathname);
+const path = Astro.url.pathname;
+const onP = client.onPrimary || onColor(client.primaryColor);
+const nav = [['/', 'Accueil'], client.features.catalog && ['/boutique/', 'Boutique'], ['/a-propos/', 'À propos'], ['/contact/', 'Contact']].filter(Boolean) as string[][];
+const Mark = client.businessName[0];
+const isOn = (h: string) => (h === '/' ? path === '/' : path.startsWith(h));
+---
+<!doctype html><html lang="fr" style={`--p:${client.primaryColor};--s:${client.secondaryColor};--on-p:${onP};--f:'${client.fontFamily}'`}><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{full}</title><meta name="description" content={description}><link rel="canonical" href={url}><link rel="icon" href="/favicon.svg">
+<meta property="og:title" content={full}><meta property="og:description" content={description}><meta property="og:url" content={url}><meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta name="theme-color" content={client.primaryColor}><meta name="twitter:card" content="summary_large_image">{image && <meta property="og:image" content={abs(image)} />}
+{clientThemeCss && <style set:html={clientThemeCss} />}
+{jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+</head><body>
+<a class="skip" href="#main">Aller au contenu</a>
+{client.topbar.length > 0 && <div class="top"><div class="w">{client.topbar.map((t) => <span><Icon name={t.icon} size={15} />{t.text}</span>)}</div></div>}
+<header class="hd"><div class="w">
+<a class="logo" href="/" aria-label={`${client.businessName}, accueil`}>{client.logo ? <img src={client.logo} alt={client.businessName} width="160" height="38" /> : <><span class="mk"><Icon name="bag" size={20} /></span>{client.businessName}</>}</a>
+<nav class="dn" aria-label="Navigation">{nav.map(([h, l]) => h === '/boutique/' ? <div class="dd"><a href={h} aria-current={isOn(h) ? 'page' : undefined}>{l}<Icon name="chevron" size={14} /></a><div class="menu">{categories.map((c) => <a href={`/boutique/?cat=${catSlug(c)}`}>{c}</a>)}</div></div> : <a href={h} aria-current={isOn(h) ? 'page' : undefined}>{l}</a>)}</nav>
+<div class="ia">
+{client.features.catalog && <a class="ib" href="/boutique/?focus=1" aria-label="Rechercher"><Icon name="search" size={22} /></a>}
+{client.features.cart && <button class="ib" id="cartBtn" type="button" aria-label="Ouvrir le panier"><Icon name="cart" size={22} /><span class="badge" id="cartN">0</span></button>}
+<button class="ib mn" id="mnBtn" type="button" aria-label="Menu"><Icon name="menu" size={24} /></button></div>
+</div></header>
+<div class="mnav" id="mnav" hidden><div class="x"><button class="ib" id="mnX" type="button" aria-label="Fermer le menu"><Icon name="close" size={24} /></button></div>{nav.map(([h, l]) => <a href={h}>{l}</a>)}{client.features.faq && <a href="/faq/">FAQ</a>}</div>
+<main id="main"><slot /></main>
+<footer class="ft"><div class="w cols">
+<div><a class="logo" href="/">{client.logo ? <img src={client.logo} alt={client.businessName} width="160" height="38" /> : <><span class="mk"><Icon name="bag" size={20} /></span>{client.businessName}</>}</a><p class="d">{client.description}</p><div class="so">{client.socials.map((s) => <a href={s.url} aria-label={s.label} target="_blank" rel="noopener"><Icon name={s.kind} size={17} /></a>)}</div></div>
+<div><h4>Liens rapides</h4><a href="/">Accueil</a>{client.features.catalog && <a href="/boutique/">Boutique</a>}<a href="/a-propos/">À propos</a><a href="/contact/">Contact</a>{client.features.faq && <a href="/faq/">FAQ</a>}</div>
+<div><h4>Catégories</h4>{categories.slice(0, 6).map((c) => <a href={`/boutique/?cat=${catSlug(c)}`}>{c}</a>)}</div>
+<div><h4>Assistance</h4><a href="/cgv/">Conditions de vente</a><a href="/confidentialite/">Confidentialité</a><div class="ct"><div><Icon name="phone" />{client.phoneDisplay}</div><div><Icon name="pin" />{client.address}</div></div></div>
+</div>
+<div class="w cp"><span>© {new Date().getFullYear()} {client.businessName}. Tous droits réservés.{client.demoNotice ? ' Site de démonstration.' : ''}</span><span>{client.footerTagline}</span></div></footer>
+{client.features.whatsappButtons && !noFab && <a class="fab" href={waLink(`Bonjour ${client.businessName}, j’ai une question.`)} target="_blank" rel="noopener" aria-label="Discuter sur WhatsApp"><Icon name="whatsapp" size={28} /></a>}
+{client.features.cart && <><div class="ov" id="ov"></div>
+<aside class="drw" id="drw" aria-label="Panier" aria-hidden="true" inert><header><h2>Votre panier</h2><button class="ib" id="drwX" type="button" aria-label="Fermer le panier"><Icon name="close" size={22} /></button></header>
+<ul id="lines"></ul><p class="empty" id="empty">Votre panier est vide. Ajoutez un article pour le commander.</p>
+<footer><div class="tot"><span>Total</span><span id="tot">0 FCFA</span></div><a class="btn wa" id="ck" href="#" target="_blank" rel="noopener"><Icon name="whatsapp" size={20} />Commander sur WhatsApp</a><p class="hint">Votre commande s’ouvre dans WhatsApp : on confirme la disponibilité et la livraison avec vous.</p></footer></aside></>}
+<script is:inline define:vars={{ slug: client.slug, wa: client.whatsappNumber, name: client.businessName, cartOn: client.features.cart }}>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var mn=$('mnav');$('mnBtn')&&$('mnBtn').addEventListener('click',function(){mn.hidden=false});$('mnX')&&$('mnX').addEventListener('click',function(){mn.hidden=true});
+var fav=[];try{fav=JSON.parse(localStorage.getItem('fav:'+slug)||'[]')}catch(_){}
+function paintFav(){document.querySelectorAll('[data-fav]').forEach(function(b){b.setAttribute('aria-pressed',String(fav.indexOf(b.dataset.fav)>-1))})}
+paintFav();
+document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('[data-fav]');if(!f)return;e.preventDefault();var s=f.dataset.fav,i=fav.indexOf(s);if(i>-1)fav.splice(i,1);else fav.push(s);try{localStorage.setItem('fav:'+slug,JSON.stringify(fav))}catch(_){}paintFav()});
+if(!cartOn)return;
+var KEY='cart:'+slug,cart=[];try{cart=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(_){}
+var fmt=function(n){return new Intl.NumberFormat('fr-FR').format(n).replace(/[  ]/g,' ')+' FCFA'};
+var save=function(){try{localStorage.setItem(KEY,JSON.stringify(cart))}catch(_){}};
+var drw=$('drw'),ov=$('ov');
+function open(){drw.classList.add('on');ov.classList.add('on');drw.removeAttribute('inert');drw.setAttribute('aria-hidden','false')}
+function close(){drw.classList.remove('on');ov.classList.remove('on');drw.setAttribute('inert','');drw.setAttribute('aria-hidden','true')}
+$('cartBtn').addEventListener('click',open);$('drwX').addEventListener('click',close);ov.addEventListener('click',close);document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+function lineKey(l){return l.slug+'|'+(l.size||'')}
+function render(){
+  var n=0,t=0,u=false,ul=$('lines');ul.innerHTML='';
+  cart.forEach(function(l,i){n+=l.qty;t+=l.qty*l.price;if(!l.price)u=true;var li=document.createElement('li');
+    li.innerHTML='<img alt="" src="'+(l.img||'')+'"><div><b></b><small></small><span class="qty"><button type="button" data-d="-1" aria-label="Retirer un">−</button><span>'+l.qty+'</span><button type="button" data-d="1" aria-label="Ajouter un">+</button></span></div><div style="text-align:right"><b>'+(l.price?fmt(l.qty*l.price):'À confirmer')+'</b><br><button type="button" class="rm" data-rm="1">Retirer</button></div>';
+    li.querySelector('b').textContent=l.name;li.querySelector('small').textContent=(l.size?'Taille '+l.size:(l.needsSize?'Taille à préciser':''))+(l.size||l.needsSize?' · ':'')+(l.price?fmt(l.price):'Prix sur demande');
+    li.dataset.i=i;if(!l.img)li.querySelector('img').remove();ul.appendChild(li)});
+  $('empty').hidden=cart.length>0;$('tot').textContent=t?fmt(t)+(u?' + à confirmer':''):(cart.length?'À confirmer':fmt(0));
+  var b=$('cartN');b.textContent=n;b.hidden=n===0;
+  var msg='Bonjour '+name+', je souhaite commander :\n'+cart.map(function(l){return '- '+l.qty+' × '+l.name+(l.size?' (taille '+l.size+')':(l.needsSize?' (taille à préciser)':''))+' : '+(l.price?fmt(l.qty*l.price):'prix à confirmer')}).join('\n')+(t?'\nTotal : '+fmt(t)+(u?' (hors articles à prix à confirmer)':''):'\nMerci de me confirmer les prix.');
+  var ck=$('ck');ck.href='https://wa.me/'+wa+'?text='+encodeURIComponent(msg);ck.style.pointerEvents=cart.length?'auto':'none';ck.style.opacity=cart.length?'1':'.5';
+}
+$('lines').addEventListener('click',function(e){var li=e.target.closest('li');if(!li)return;var l=cart[+li.dataset.i];var d=e.target.closest('[data-d]');
+  if(d){l.qty=Math.max(1,Math.min(99,l.qty+(+d.dataset.d)))}else if(e.target.closest('[data-rm]')){cart.splice(+li.dataset.i,1)}else return;save();render()});
+window.addToCart=function(p){var k=lineKey(p),f=cart.filter(function(l){return lineKey(l)===k})[0];if(f)f.qty=Math.min(99,f.qty+1);else{p.qty=1;cart.push(p)}save();render();open()};
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('[data-add]');if(!a||a.disabled)return;e.preventDefault();
+  var d=a.dataset;var size=d.size||'';
+  if(d.pick==='1'){var s=document.querySelector('.szb.on');if(!s){var m=document.getElementById('szmsg');if(m)m.textContent='Choisissez une taille avant d’ajouter au panier.';return}size=s.dataset.s}
+  window.addToCart({slug:d.add,name:d.name,price:+d.price,img:d.img||'',size:size,needsSize:d.sizes==='1'&&!size})});
+render();
+})();
+</script>
+{client.apiUrl && <script is:inline define:vars={{ api: client.apiUrl }}>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="https://wa.me"]');if(!a)return;var t=a.classList.contains('fab')?'whatsapp_floating':'whatsapp_contact';try{navigator.sendBeacon(api+'/public/events/whatsapp-click',new Blob([JSON.stringify({target:t})],{type:'application/json'}))}catch(_){}},true)</script>}
+<script is:inline>
+(function(){
+var bar=document.createElement('div');bar.className='pgb';document.body.appendChild(bar);
+var hd=document.querySelector('header.hd'),tk=false;
+function on(){var y=window.scrollY||0,h=document.documentElement.scrollHeight-window.innerHeight;bar.style.transform='scaleX('+(h>0?Math.min(1,y/h):0)+')';if(hd)hd.classList.toggle('sc',y>12);tk=false}
+window.addEventListener('scroll',function(){if(!tk){tk=true;requestAnimationFrame(on)}},{passive:true});on();
+var sel='.card,.sh,.bn,.why>div,.why .f,.cta,.rv .card2,.nl,.strip .box,.ft .cols>div,.pd .info,.pd .ph,.prose>*';
+var els=[].slice.call(document.querySelectorAll(sel));
+if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px',threshold:.08});
+els.forEach(function(el){var sib=el.parentElement?[].slice.call(el.parentElement.children).indexOf(el):0;el.style.setProperty('--d',Math.min(sib%4,3)*90+'ms');el.classList.add('rvl');io.observe(el)});
+var cb=document.getElementById('cartN');
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-add]')&&cb){cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump')}});
+})();
+</script>
+</body></html>

@@ -1,0 +1,147 @@
+/**
+ * Connexion d'un numéro WhatsApp via Zernio (Embedded Signup / coexistence) et suivi du statut.
+ * Utilisé par IA-4 (assistant de connexion du tableau de bord) et IA-5.
+ *
+ * Flux (doc : https://docs.zernio.com/platforms/whatsapp/connection) :
+ *  1. Un « profil » Zernio par commerçant (externalId = business_id).
+ *  2. GET /v1/connect/whatsapp?profileId=&redirect_url=&onboarding=&signup=hosted  →  { authUrl, state }.
+ *     On envoie le navigateur du commerçant sur `authUrl` (page hébergée par Zernio, pas la boîte de dialogue Meta).
+ *  3. `onboarding` : « business_app » ou absent = coexistence (le commerçant garde son appli WhatsApp Business),
+ *     « api » = Cloud API seulement.
+ *  4. Au retour, le compte WhatsApp apparaît dans GET /v1/accounts ; Zernio envoie aussi un webhook
+ *     account.connected (traité dans routes.ts).
+ */
+import type { Bindings } from "../env";
+import { getSupabaseAdmin } from "../auth";
+import { createZernioClient, ZernioError, type ZernioClient } from "./zernio-client";
+import { createSupabaseWhatsappStore, type WhatsappStore } from "./store";
+
+export type ConnectionState = "not_started" | "pending" | "connected" | "disconnected" | "error";
+
+export interface ConnectionStatus {
+  status: ConnectionState;
+  phoneNumber?: string;
+  coexistence?: boolean;
+  zernioAccountId?: string;
+}
+
+export interface StartConnectionResult { authUrl: string; state?: string; profileId: string }
+
+export interface ConnectDeps {
+  client: ZernioClient;
+  store: WhatsappStore;
+  publicDashboardUrl: string;
+}
+
+export interface StartConnectionOptions {
+  /** Défaut : `${PUBLIC_DASHBOARD_URL}/whatsapp?connected=1`. À VÉRIFIER avec IA-4 (route réelle du tableau de bord). */
+  redirectUrl?: string;
+  /** Coexistence (défaut) ou Cloud API seule. */
+  onboarding?: "business_app" | "api";
+}
+
+function defaultDeps(env: Bindings): ConnectDeps {
+  return {
+    client: createZernioClient(env),
+    store: createSupabaseWhatsappStore(getSupabaseAdmin(env)),
+    publicDashboardUrl: env.PUBLIC_DASHBOARD_URL
+  };
+}
+
+/** Extrait un identifiant depuis les formes de réponse plausibles. À VÉRIFIER (doc) : forme exacte de POST /v1/profiles. */
+function pickId(res: any): string | undefined {
+  return res?.profile?._id ?? res?.profile?.id ?? res?.data?._id ?? res?.data?.id ?? res?._id ?? res?.id;
+}
+
+async function ensureProfile(deps: ConnectDeps, botId: string, businessId: string, existing: string | null): Promise<string> {
+  if (existing) return existing;
+  const name = (await deps.store.getBusinessName(businessId)) ?? `Commerce ${businessId.slice(0, 8)}`;
+  // À VÉRIFIER (doc) : champs exacts de « Create profile » (https://docs.zernio.com/profiles/create-profile).
+  // La doc multi-tenant indique que `externalId` sert à retrouver le client dans les webhooks.
+  const res = await deps.client.request("/v1/profiles", { method: "POST", body: { name, externalId: businessId }, retries: 1 });
+  const id = pickId(res);
+  if (!id) throw new ZernioError("Réponse Zernio inattendue à la création du profil", "server", 502, "profile_id_missing", res);
+  return id;
+}
+
+export async function startConnection(env: Bindings, botId: string, opts: StartConnectionOptions = {}, deps: ConnectDeps = defaultDeps(env)): Promise<StartConnectionResult> {
+  const account = await deps.store.findAccountByBotId(botId);
+  // Le business_id vient du bot : l'appelant (IA-4) a déjà vérifié que ce bot appartient au commerçant du JWT.
+  const businessId = account?.businessId ?? (await resolveBusinessId(env, botId));
+  const profileId = await ensureProfile(deps, botId, businessId, account?.zernioProfileId ?? null);
+
+  const redirect = opts.redirectUrl ?? `${deps.publicDashboardUrl.replace(/\/$/, "")}/whatsapp?connected=1`;
+  const onboarding = opts.onboarding ?? "business_app";
+  const res = await deps.client.request<{ authUrl?: string; state?: string }>("/v1/connect/whatsapp", {
+    query: { profileId, redirect_url: redirect, onboarding, signup: "hosted" }
+  });
+  if (!res?.authUrl) throw new ZernioError("Zernio n'a pas renvoyé d'adresse de connexion", "server", 502, "auth_url_missing", res);
+
+  await deps.store.upsertAccount({ botId, businessId, zernioProfileId: profileId, connectionStatus: "pending", coexistence: onboarding !== "api" });
+  await deps.store.setBotStatus(botId, "pending_connection");
+  return { authUrl: res.authUrl, state: res.state, profileId };
+}
+
+async function resolveBusinessId(env: Bindings, botId: string): Promise<string> {
+  const db = getSupabaseAdmin(env);
+  const { data, error } = await db.from("bots").select("business_id").eq("id", botId).maybeSingle();
+  if (error || !data?.business_id) throw new Error("Bot introuvable");
+  return data.business_id as string;
+}
+
+/**
+ * Statut de connexion. Si la base dit « pending », on interroge Zernio (GET /v1/accounts?profileId=)
+ * pour détecter la fin du parcours même si le webhook account.connected n'est pas encore arrivé.
+ * À VÉRIFIER (doc) : forme exacte de la réponse de GET /v1/accounts (liste sous `accounts`).
+ */
+export async function getConnectionStatus(env: Bindings, botId: string, deps: ConnectDeps = defaultDeps(env)): Promise<ConnectionStatus> {
+  const row = await deps.store.findAccountByBotId(botId);
+  if (!row || !row.zernioProfileId) return { status: "not_started" };
+
+  const known = row.connectionStatus;
+  if (known === "connected" && row.zernioAccountId) {
+    return { status: "connected", phoneNumber: row.phoneNumber ?? undefined, coexistence: row.coexistence, zernioAccountId: row.zernioAccountId };
+  }
+
+  try {
+    const res: any = await deps.client.request("/v1/accounts", { query: { profileId: row.zernioProfileId }, retries: 1 });
+    const list: any[] = res?.accounts ?? res?.data ?? [];
+    const wa = list.find((a) => (a.platform ?? "").toLowerCase() === "whatsapp");
+    if (wa) {
+      const accountId = String(wa._id ?? wa.id ?? wa.accountId);
+      const phone = wa.username ?? wa.phoneNumber ?? wa.displayPhoneNumber ?? row.phoneNumber ?? undefined;
+      const isConnected = wa.isActive !== false && wa.status !== "disconnected";
+      await deps.store.upsertAccount({
+        botId, businessId: row.businessId, zernioAccountId: accountId,
+        phoneNumber: phone ? String(phone) : undefined,
+        connectionStatus: isConnected ? "connected" : "disconnected"
+      });
+      return { status: isConnected ? "connected" : "disconnected", phoneNumber: phone ? String(phone) : undefined, coexistence: row.coexistence, zernioAccountId: accountId };
+    }
+  } catch (e) {
+    if (e instanceof ZernioError && (e.kind === "auth" || e.kind === "inbox_required")) return { status: "error" };
+    // Zernio injoignable : on renvoie l'état connu plutôt que de casser l'écran.
+  }
+  return { status: known === "disconnected" ? "disconnected" : "pending", phoneNumber: row.phoneNumber ?? undefined, coexistence: row.coexistence };
+}
+
+/**
+ * Aide d'installation (à lancer une fois par environnement, pas à chaque requête) : crée l'endpoint webhook Zernio.
+ * Le secret est celui de `ZERNIO_WEBHOOK_SECRET` : Zernio signe avec lui et n'en génère jamais pour nous.
+ */
+export const ZERNIO_WEBHOOK_EVENTS = [
+  "message.received", "message.sent", "message.delivered", "message.read", "message.failed",
+  "account.connected", "account.disconnected"
+] as const;
+
+export async function registerWebhook(env: Bindings, publicApiUrl: string, deps: Pick<ConnectDeps, "client"> = { client: createZernioClient(env) }): Promise<unknown> {
+  return deps.client.request("/v1/webhooks/settings", {
+    method: "POST",
+    body: {
+      name: `Assistant ${env.APP_ENV}`,
+      url: `${publicApiUrl.replace(/\/$/, "")}/webhooks/zernio`,
+      secret: env.ZERNIO_WEBHOOK_SECRET,
+      events: [...ZERNIO_WEBHOOK_EVENTS]
+    }
+  });
+}

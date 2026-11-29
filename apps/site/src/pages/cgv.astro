@@ -1,0 +1,5 @@
+---
+import Base from '../layouts/Base.astro';
+import { client } from '../config/client';
+---
+<Base title="Conditions générales"><div class="prose"><h1>Conditions générales de vente</h1><p><i>Modèle de démonstration : à faire valider et adapter par le commerçant.</i></p><h2>Commandes</h2><p>Les commandes se font par échange sur WhatsApp avec {client.businessName}. Elles sont confirmées après accord sur le produit, le prix et le mode de remise.</p><h2>Prix</h2><p>Les prix sont indiqués en FCFA et peuvent évoluer ; le prix confirmé par message fait foi.</p><h2>Échanges et retours</h2><p>Toute demande d’échange doit être faite rapidement après l’achat, article non porté, selon les conditions convenues avec la boutique.</p><h2>Contact</h2><p>{client.email}</p></div></Base>

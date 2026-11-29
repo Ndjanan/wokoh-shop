@@ -1,0 +1,30 @@
+{
+  "name": "client-template",
+  "private": true,
+  "version": "0.2.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:dashboard": "npm --workspace apps/dashboard run dev",
+    "dev:api": "npm --workspace apps/api run dev",
+    "typecheck": "npm --workspace apps/api run typecheck && npm --workspace apps/dashboard run typecheck",
+    "test": "npm --workspace apps/api run test && npm --workspace apps/dashboard run test && npm run test:engine && npm run test:scripts",
+    "test:db": "vitest run --config tests/db/vitest.config.ts",
+    "build": "npm run build:site && npm --workspace apps/dashboard run build && npm --workspace apps/api run typecheck",
+    "dev:site": "npm --workspace apps/site run dev",
+    "build:site": "npm --workspace apps/site run build",
+    "new-client": "node scripts/new-client.mjs",
+    "deploy-client": "node scripts/deploy-client.mjs",
+    "test:scripts": "vitest run --config tests/scripts/vitest.config.ts",
+    "test:engine": "vitest run --config tests/engine/vitest.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "pg": "^8.13.1",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

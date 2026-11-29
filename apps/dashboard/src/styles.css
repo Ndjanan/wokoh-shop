@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Polices système : aucun téléchargement, affichage immédiat même sur réseau lent. */
+:root { color: #172033; background: #f7f8fa; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-text-size-adjust: 100%; }
+html, body, #root { min-height: 100%; }
+body { margin: 0; min-width: 320px; font-size: 16px; line-height: 1.5; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #c2410c; outline-offset: 2px; }
+
+@layer components {
+  .btn { @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-brand-700 text-white hover:bg-brand-800; }
+  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50; }
+  .btn-success { @apply btn bg-emerald-700 text-white hover:bg-emerald-800; }
+  .btn-danger { @apply btn border border-red-300 bg-white text-red-700 hover:bg-red-50; }
+  .btn-ghost { @apply btn text-brand-700 hover:bg-brand-50; }
+  .btn-sm { @apply min-h-[40px] px-3 text-sm; }
+  .input { @apply min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-200; }
+  .card { @apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm; }
+  .label { @apply mb-1 block text-sm font-semibold text-slate-800; }
+  .hint { @apply mt-1 text-sm text-slate-600; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+}
