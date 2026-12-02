@@ -1,3 +1,4 @@
+import { CheckCircle2, XCircle, CircleDashed } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEffect, useState, type FormEvent } from "react";
 import OpeningHoursEditor from "../components/OpeningHoursEditor";
@@ -55,6 +56,14 @@ export default function SettingsPage() {
     try { await api.post("/whatsapp/webhook", { force: true }); toast("Réception des messages vérifiée et réparée."); }
     catch (err) { toast(errorMessage(err), "error"); } finally { setRepairing(false); }
   }
+  type DiagStep = { id: string; label: string; ok: boolean | null; detail: string; fix?: string };
+  const [diag, setDiag] = useState<DiagStep[] | null>(null);
+  const [diagLoading, setDiagLoading] = useState(false);
+  async function runDiag() {
+    setDiagLoading(true);
+    try { setDiag((await api.get<{ steps: DiagStep[] }>("/whatsapp/diagnostic")).steps); }
+    catch (err) { toast(errorMessage(err), "error"); } finally { setDiagLoading(false); }
+  }
   const up = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   async function save(e: FormEvent) {
@@ -108,6 +117,19 @@ export default function SettingsPage() {
         {wa?.connected ? <p>Numéro connecté : <b>{phoneDisplay(wa.phone_number)}</b></p> : <p className="text-slate-700">Connectez le numéro WhatsApp Business de votre commerce pour que l'assistant puisse répondre.</p>}
         <Button className={wa?.connected ? "btn-secondary w-full" : "btn-primary w-full"} loading={connecting} onClick={connect}>{wa?.connected ? "Reconnecter mon numéro" : "Connecter mon WhatsApp"}</Button>
         {wa?.connected && <Button className="btn-ghost btn-sm w-full" loading={repairing} onClick={repairWebhook}>L'assistant ne répond pas ? Réparer la réception des messages</Button>}
+        {wa?.connected && <Button className="btn-secondary btn-sm w-full" loading={diagLoading} onClick={runDiag}>Faire le diagnostic de mon assistant</Button>}
+        {diag && (
+          <ul className="grid gap-2" aria-label="Résultat du diagnostic">
+            {diag.map((st) => (
+              <li key={st.id} className={`rounded-xl border p-3 ${st.ok === false ? "border-red-200 bg-red-50" : st.ok ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
+                <div className="flex items-start gap-2">
+                  {st.ok === false ? <XCircle className="mt-0.5 shrink-0 text-red-600" size={20} /> : st.ok ? <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={20} /> : <CircleDashed className="mt-0.5 shrink-0 text-slate-500" size={20} />}
+                  <div className="min-w-0"><b className="block">{st.label}</b><span className="text-sm text-slate-700">{st.detail}</span>{st.fix && <span className="mt-1 block text-sm font-semibold text-slate-900">→ {st.fix}</span>}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <form onSubmit={save} noValidate className="space-y-4">

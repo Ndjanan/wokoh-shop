@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { beginWhatsappConnection, botAccess, ensureWhatsappWebhook, whatsappStatus } from './adapters';
+import { beginWhatsappConnection, botAccess, diagnoseWhatsapp, ensureWhatsappWebhook, whatsappStatus } from './adapters';
 import { resolveBusinessAccess } from '../../db/businesses';
 import { db, ok, parseBody, unwrap, unwrapCount, type Ctx } from './http';
 import { ApiError, type BusinessEnv, type Row } from './types';
@@ -205,5 +205,15 @@ settingsRoutes.post('/whatsapp/webhook', async (c) => {
   } catch (e) {
     console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-webhook', message: String(e) }));
     throw new ApiError(502, 'webhook_impossible', "Impossible de configurer la réception des messages pour le moment. Vérifiez la clé Zernio et le secret du webhook dans Cloudflare.");
+  }
+});
+
+/** Diagnostic de la chaîne WhatsApp → assistant (lecture seule) : dit quel maillon est en panne et quoi faire. */
+settingsRoutes.get('/whatsapp/diagnostic', async (c) => {
+  try {
+    return ok(c, { steps: await diagnoseWhatsapp(c.env, c.var.businessId, new URL(c.req.url).origin) });
+  } catch (e) {
+    console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-diagnostic', message: String(e) }));
+    throw new ApiError(502, 'diagnostic_impossible', 'Diagnostic indisponible pour le moment. Réessayez dans un instant.');
   }
 });

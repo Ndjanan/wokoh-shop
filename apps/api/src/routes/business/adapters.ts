@@ -11,6 +11,8 @@ import { getBotAccess } from '../../bot/access';
 import { confirmPaymentReceived, sendBusinessReply, resumeBot } from '../../engine/index';
 import { startConnection, getConnectionStatus } from '../../whatsapp/index';
 import { ensureWebhook } from '../../whatsapp/connect';
+import { whatsappDiagnostic } from '../../whatsapp/diagnostic';
+import { createZernioClient } from '../../whatsapp/zernio-client';
 import type { AiService, BotAccess } from '@template/shared';
 
 export const aiService = (env: Bindings): AiService => createAiService(env);
@@ -58,3 +60,6 @@ export async function ensureWhatsappWebhook(env: Bindings, publicApiUrl: string,
   if (env.CACHE) await env.CACHE.put(key, '1', { expirationTtl: 3600 }).catch(() => undefined);
   return r;
 }
+
+export const diagnoseWhatsapp = (env: Bindings, businessId: string, publicApiUrl: string) =>
+  whatsappDiagnostic(businessId, { db: getSupabaseAdmin(env), client: createZernioClient(env), publicApiUrl });
