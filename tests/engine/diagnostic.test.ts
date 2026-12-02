@@ -39,8 +39,53 @@ describe("diagnostic WhatsApp", () => {
     expect(by(s, "queue").ok).toBe(true); expect(by(s, "reply")).toMatchObject({ ok: false });
   });
   it("réponse envoyée → tout vert", async () => {
-    const ev = { created_at: "2026-12-02T10:10:00Z", processed_at: "2026-12-02T10:10:02Z", payload: { event: "message.received" } };
+    const payload = { event: "message.received", id: "e9", account: { accountId: "acc1" }, message: { id: "m9", platformMessageId: "w9", platform: "whatsapp", direction: "incoming", text: "Salut", sender: { id: "237654888084" } } };
+    const ev = { created_at: "2026-12-02T10:10:00Z", processed_at: "2026-12-02T10:10:02Z", payload };
     const s = await run({ webhook_events: [ev], messages: [{ direction: "outbound", sender: "bot", delivery_status: "delivered", created_at: "2026-12-02T10:10:03Z" }, { direction: "inbound", sender: "customer", created_at: "2026-12-02T10:10:00Z" }] }, [{ _id: "acc1" }], [okHook]);
     expect(s.every((x) => x.ok === true)).toBe(true);
+  });
+
+  describe("lecture du dernier message (pourquoi un message « traité » reste sans réponse)", () => {
+    const msg = (over: any = {}, account: any = { accountId: "acc1" }) => ({ event: "message.received", id: "e1", timestamp: "2026-12-02T10:10:00Z", account, message: { id: "m1", platformMessageId: "w1", platform: "whatsapp", direction: "incoming", text: "Bonjour", sender: { id: "237654888084" }, ...over } });
+    const ev = (payload: any) => ({ created_at: "2026-12-02T10:10:00Z", processed_at: "2026-12-02T10:10:01Z", payload });
+    const read = async (payload: any) => by(await run({ webhook_events: [ev(payload)], messages: [] }, [{ _id: "acc1" }], [okHook]), "read");
+    it("standby : une autre application possède la conversation", async () => {
+      const r = await read(msg({ metadata: { standby: true } }));
+      expect(r.ok).toBe(false); expect(r.detail).toMatch(/AUTRE application/);
+    });
+    it("compte Zernio différent de celui relié", async () => {
+      const r = await read(msg({}, { accountId: "autreCompte" }));
+      expect(r.ok).toBe(false); expect(r.detail).toMatch(/autreCompte/);
+    });
+    it("message envoyé par le numéro de l'assistant lui-même", async () => {
+      const r = await read(msg({ sender: { id: "237656106225" } }));
+      expect(r.ok).toBe(false); expect(r.detail).toMatch(/lui-même/);
+    });
+    it("direction sortante / expéditeur illisible", async () => {
+      expect((await read(msg({ direction: "outgoing" }))).detail).toMatch(/sortant/);
+      expect((await read(msg({ sender: {} }))).detail).toMatch(/illisible/);
+    });
+    it("message normal : lu correctement", async () => {
+      const r = await read(msg());
+      expect(r.ok).toBe(true); expect(r.detail).toMatch(/Bonjour/);
+    });
+  });
+});
+
+describe("diagnostic : raison du traitement enregistrée par le moteur", () => {
+  const okHook = { url: "https://w.test/webhooks/zernio", isActive: true, events: ["message.received"] };
+  const payload = (p: any) => ({ event: "message.received", id: "e1", account: { accountId: "acc1" }, message: { id: "m1", platformMessageId: "w1", platform: "whatsapp", direction: "incoming", text: "Bonjour", sender: { id: "237654888084" } }, ...p });
+  const go = (p: any, processed: string | null = "2026-12-02T10:10:02Z") => whatsappDiagnostic("m1", { db: fakeDb({ ...good, webhook_events: [{ created_at: "2026-12-02T10:10:00Z", processed_at: processed, payload: payload(p) }], messages: [] }), client: client([{ _id: "acc1" }], [okHook]), publicApiUrl: "https://w.test", now: () => NOW });
+  it("erreur de traitement : affichée telle quelle", async () => {
+    const s = await go({ _processing: { status: "error", detail: "Supabase: column foo does not exist", attempt: 2 } }, null);
+    expect(by(s, "engine")).toMatchObject({ ok: false }); expect(by(s, "engine").detail).toMatch(/column foo does not exist/);
+    expect(by(s, "queue").detail).toMatch(/column foo does not exist/);
+  });
+  it("message ignoré par le moteur : raison traduite", async () => {
+    expect(by(await go({ _processing: { status: "ignored", detail: "unknown_bot" } }), "engine").detail).toMatch(/introuvable/);
+    expect(by(await go({ _processing: { status: "ignored", detail: "bot_loop:auto_reply" } }), "engine").detail).toMatch(/robot/);
+  });
+  it("traité : étape verte", async () => {
+    expect(by(await go({ _processing: { status: "processed" } }), "engine").ok).toBe(true);
   });
 });

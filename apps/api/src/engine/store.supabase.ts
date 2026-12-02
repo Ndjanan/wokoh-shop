@@ -229,6 +229,12 @@ export function createSupabaseEngineStore(db: SupabaseClient): EngineStore {
       const { data, error } = await db.storage.from(CATALOG_BUCKET).createSignedUrl(path, 3600);
       return error ? null : data?.signedUrl ?? null;
     },
+    async recordProcessing(eventId, info) {
+      const cur = ok(await db.from("webhook_events").select("payload").eq("provider", "zernio").eq("event_id", eventId).maybeSingle());
+      if (!cur) return;
+      const payload = { ...(cur.payload ?? {}), _processing: { ...info, detail: info.detail?.slice(0, 400), at: new Date().toISOString() } };
+      ok(await db.from("webhook_events").update({ payload }).eq("provider", "zernio").eq("event_id", eventId));
+    },
     async markWebhookProcessed(eventId) {
       ok(await db.from("webhook_events").update({ processed_at: new Date().toISOString() }).eq("provider", "zernio").eq("event_id", eventId));
     }

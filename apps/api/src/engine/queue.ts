@@ -47,16 +47,19 @@ export async function handleQueueBatchWith(batch: MessageBatch<unknown>, deps: E
         const allowed = await deps.rateLimiter.allow(`contact:${job.botId}:${job.from}`, CONTACT_LIMIT.limit, CONTACT_LIMIT.windowSec);
         if (!allowed) {
           deps.log("warn", "contact_rate_limited", { botId: job.botId });
+          await deps.store.recordProcessing?.(job.eventId, { status: "ignored", detail: "rate_limited" }).catch(() => undefined);
           await deps.store.markWebhookProcessed(job.eventId).catch(() => undefined);
           msg.ack();
           continue;
         }
         const res = await handleIncomingWith(deps, job);
         await deps.store.markWebhookProcessed(job.eventId).catch(() => undefined);
-        deps.log("info", "message_handled", { status: res.status, botId: job.botId });
+        await deps.store.recordProcessing?.(job.eventId, { status: res.status, detail: res.status === "ignored" ? res.reason : undefined }).catch(() => undefined);
+        deps.log("info", "message_handled", { status: res.status, botId: job.botId, ...(res.status === "ignored" ? { reason: res.reason } : {}) });
         msg.ack();
       } catch (e) {
         const permanent = isPermanentError(e);
+        await deps.store.recordProcessing?.(job.eventId, { status: "error", detail: String((e as Error)?.message ?? e), attempt: msg.attempts }).catch(() => undefined);
         deps.log(permanent ? "error" : "warn", permanent ? "message_failed_permanently" : "message_failed_will_retry", { id: msg.id, attempts: msg.attempts, error: String((e as Error)?.message) });
         if (permanent) { await deps.store.markWebhookProcessed(job.eventId).catch(() => undefined); msg.ack(); }
         else msg.retry({ delaySeconds: retryDelaySeconds(msg.attempts) });

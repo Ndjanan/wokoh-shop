@@ -178,6 +178,8 @@ export interface EngineStore {
   insertAiLog(l: AiLogRow): Promise<void>;
   signedImageUrl(path: string): Promise<string | null>;
   markWebhookProcessed(eventId: string): Promise<void>;
+  /** Garde la raison du traitement (réussi / ignoré / erreur) dans webhook_events.payload._processing : lue par le diagnostic. Facultatif. */
+  recordProcessing?(eventId: string, info: { status: string; detail?: string; attempt?: number }): Promise<void>;
 }
 
 /** Accès paresseux (et mis en cache pour la durée d'un message) aux données du commerçant. */

@@ -6,6 +6,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ZernioError, type ZernioClient } from "./zernio-client";
 import { ZERNIO_WEBHOOK_EVENTS } from "./connect";
+import { normalizePhone } from "../lib";
+import { makeNormalizer } from "./phone";
+import { normalizeZernioEvent } from "./webhook";
 
 export interface DiagStep { id: string; label: string; ok: boolean | null; detail: string; fix?: string }
 
@@ -72,10 +75,56 @@ export async function whatsappDiagnostic(businessId: string, d: DiagDeps): Promi
     ? { id: "received", label: "Messages reçus par votre site", ok: true, detail: `${msgEvents.length} message(s) reçu(s) en 24 h, le dernier ${ago(msgEvents[0].created_at, now)}.` }
     : { id: "received", label: "Messages reçus par votre site", ok: null, detail: `Aucun message client reçu en 24 h${evs?.length ? ` (seulement ${evs.length} événement(s) technique(s))` : ""}.`, fix: "Envoyez « Bonjour » en texte au numéro, depuis un AUTRE téléphone, puis relancez le diagnostic. Toujours rien ? Dans Zernio, vérifiez que le numéro reçoit bien vos messages (Inbox / Conversations)." });
 
+  // 5a. Ce que le moteur a réellement fait du dernier message (erreur ? ignoré ?), enregistré par le consommateur de file
+  const proc = (msgEvents[0]?.payload as any)?._processing as { status?: string; detail?: string; attempt?: number; at?: string } | undefined;
+  if (proc?.status === "error") {
+    steps.push({ id: "engine", label: "Traitement du dernier message", ok: false, detail: `Le traitement a ÉCHOUÉ${proc.attempt ? ` (tentative ${proc.attempt})` : ""} : ${proc.detail ?? "erreur inconnue"}`, fix: "Copiez cette erreur et envoyez-la-moi : c'est la cause exacte du silence de l'assistant." });
+  } else if (proc?.status === "ignored") {
+    const why: Record<string, string> = {
+      unknown_bot: "l'assistant ou le commerce du message est introuvable (numéro relié au mauvais commerce).",
+      self_message: "le message vient du numéro de l'assistant lui-même.",
+      rate_limited: "trop de messages de ce client en peu de temps."
+    };
+    const d = proc.detail ?? "";
+    steps.push({ id: "engine", label: "Traitement du dernier message", ok: false, detail: `Message volontairement ignoré : ${why[d] ?? (d.startsWith("bot_loop") ? "il ressemble à une réponse automatique d'un autre robot." : d || "raison non précisée")}`, fix: d === "self_message" ? "Écrivez depuis un AUTRE téléphone." : d.startsWith("bot_loop") ? "Écrivez une vraie phrase de test (ex. « Quels sont vos horaires ? ») depuis un autre téléphone." : "Vérifiez la liaison du numéro (Paramètres → Reconnecter)." });
+  } else if (proc?.status === "processed") {
+    steps.push({ id: "engine", label: "Traitement du dernier message", ok: true, detail: "Le moteur a traité le message." });
+  }
+
+  // 5b. Lecture du dernier message : pourquoi un message « traité » peut avoir été écarté sans réponse
+  if (msgEvents.length) {
+    const norm = makeNormalizer(normalizePhone);
+    const ev = normalizeZernioEvent(msgEvents[0].payload, norm);
+    const L = "Lecture du dernier message";
+    if (ev.kind === "ignored") {
+      const why: Record<string, [string, string]> = {
+        standby: ["Zernio signale que le message appartient à une AUTRE application (mode « veille ») : l'assistant se tait volontairement.", "Dans l'application WhatsApp Business / Meta, désactivez l'agent automatique ou l'autre application qui gère ce numéro (ou reconnectez le numéro en « Cloud API seule » dans Zernio)."],
+        not_incoming: ["Le message n'est pas un message entrant (c'est un envoi sortant).", "Envoyez le test depuis un AUTRE téléphone vers le numéro de l'assistant."],
+        not_whatsapp: ["Le message ne vient pas de WhatsApp.", "Vérifiez que le webhook Zernio n'est pas partagé avec un autre canal."],
+        no_account: ["Le message n'indique pas de quel compte Zernio il vient.", "Relancez « Réparer la réception des messages » puis refaites un test."],
+        no_sender: ["L'expéditeur du message est illisible.", "Envoyez-moi le contenu d'un événement message.received (webhook_events.payload)."],
+        no_message_id: ["Le message n'a pas d'identifiant.", "Envoyez-moi le contenu d'un événement message.received (webhook_events.payload)."],
+        no_message: ["L'événement ne contient pas de message.", "Refaites un test avec un vrai message texte."]
+      };
+      const [detail, fix] = why[ev.reason] ?? [`Le message a été ignoré (${ev.reason}).`, "Envoyez-moi le contenu d'un événement message.received (webhook_events.payload)."];
+      steps.push({ id: "read", label: L, ok: false, detail, fix });
+    } else if (ev.kind === "incoming") {
+      const same = (a?: string | null, b?: string | null) => !!a && !!b && norm(a) === norm(b);
+      if (wa?.zernio_account_id && ev.accountId !== String(wa.zernio_account_id)) {
+        steps.push({ id: "read", label: L, ok: false, detail: `Le message vient du compte Zernio ${ev.accountId}, mais votre commerce est relié au compte ${wa.zernio_account_id} : l'assistant ne le reconnaît pas.`, fix: "Paramètres → « Reconnecter mon numéro », ou reliez le bon compte." });
+      } else if (same(ev.job.from, wa?.phone_number)) {
+        steps.push({ id: "read", label: L, ok: false, detail: "Le message vient du numéro de l'assistant lui-même : il ne se répond pas à lui-même.", fix: "Écrivez depuis un AUTRE téléphone." });
+      } else {
+        steps.push({ id: "read", label: L, ok: true, detail: `Lu correctement : de ${ev.job.from}${ev.job.text ? `, « ${ev.job.text.slice(0, 40)} »` : ` (${ev.job.type})`}.` });
+      }
+    }
+  }
+
   // 6. Traitement (file d'attente)
   const stuck = msgEvents.filter((e: any) => !e.processed_at && now - Date.parse(e.created_at) > 2 * 60_000);
+  const stuckErr: string | undefined = stuck.map((e: any) => e.payload?._processing).find((p: any) => p?.status === "error")?.detail;
   if (msgEvents.length) steps.push(stuck.length
-    ? { id: "queue", label: "Traitement des messages", ok: false, detail: `${stuck.length} message(s) reçu(s) mais jamais traité(s).`, fix: "Cloudflare → Queues → wokoh-shop-incoming → vérifiez que le Worker wokoh-shop est bien le « consommateur », puis regardez Observability." }
+    ? { id: "queue", label: "Traitement des messages", ok: false, detail: `${stuck.length} message(s) reçu(s) mais jamais traité(s).${stuckErr ? ` Dernière erreur : ${stuckErr}` : ""}`, fix: "Cloudflare → Queues → wokoh-shop-incoming → vérifiez que le Worker wokoh-shop est bien le « consommateur », puis regardez Observability." }
     : { id: "queue", label: "Traitement des messages", ok: true, detail: "Les messages reçus sont traités." });
 
   // 7. Réponses envoyées
