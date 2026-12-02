@@ -28,12 +28,12 @@ export default function CatalogPage() {
   const [syncing, setSyncing] = useState(false);
   const toast = useToast();
 
-  /** Fait connaître à l'assistant les articles jamais indexés (ex. ajoutés en SQL) : lots de 4, jusqu'à ce qu'il n'en reste plus. */
+  /** Fait connaître à l'assistant les articles jamais indexés (ex. ajoutés en SQL) : lots de 2, jusqu'à ce qu'il n'en reste plus. */
   async function syncAssistant() {
     setSyncing(true);
     try {
       let done = 0, remaining = 1, guard = 0, stalled = 0;
-      while (remaining > 0 && guard++ < 40) {
+      while (remaining > 0 && guard++ < 80) {
         const r = await api.post<{ indexed: number; failed: number; remaining: number }>("/catalog/reindex");
         done += r.indexed; remaining = r.remaining;
         stalled = r.indexed === 0 ? stalled + 1 : 0;

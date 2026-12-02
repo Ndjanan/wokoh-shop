@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getConnectionStatus, startConnection, type ConnectDeps } from "../../apps/api/src/whatsapp/connect";
+import { ensureWebhook, getConnectionStatus, startConnection, type ConnectDeps } from "../../apps/api/src/whatsapp/connect";
 import type { AccountRow, WhatsappStore } from "../../apps/api/src/whatsapp/store";
 
 let row: AccountRow | null; let reqs: { path: string; req: any }[]; let upserts: any[]; let botStatus: string[];
@@ -80,5 +80,26 @@ describe("connexion WhatsApp (coexistence)", () => {
       expect(r.alreadyConnected).toBe(true);
       expect(upserts[0]).toMatchObject({ zernioAccountId: "acc2", coexistence: true });
     });
+  });
+});
+
+describe("ensureWebhook (Zernio doit envoyer les messages à ce Worker)", () => {
+  const env: any = { ZERNIO_WEBHOOK_SECRET: "sec", APP_ENV: "prod" };
+  const mk = (hooks: any[]) => { const calls: any[] = []; return { calls, deps: { client: { request: async (path: string, req: any = {}) => { calls.push({ path, req }); return req.method ? { ok: true } : { webhooks: hooks }; } } as any } }; };
+  it("crée le webhook s'il manque", async () => {
+    const { calls, deps } = mk([{ _id: "x", url: "https://autre.site/hook" }]);
+    const r = await ensureWebhook(env, "https://w.test/", deps);
+    expect(r).toEqual({ action: "created", url: "https://w.test/webhooks/zernio" });
+    expect(calls[1]).toMatchObject({ path: "/v1/webhooks/settings", req: { method: "POST", body: { url: "https://w.test/webhooks/zernio", secret: "sec", isActive: true } } });
+    expect(calls[1].req.body.events).toContain("message.received");
+  });
+  it("réactive et remet le secret d'un webhook désactivé (10 échecs consécutifs)", async () => {
+    const { calls, deps } = mk([{ _id: "h1", url: "https://w.test/webhooks/zernio", isActive: false, failureCount: 10 }]);
+    const r = await ensureWebhook(env, "https://w.test", deps);
+    expect(r).toMatchObject({ action: "updated", wasActive: false });
+    expect(calls[1]).toMatchObject({ req: { method: "PUT", body: { _id: "h1", isActive: true, secret: "sec" } } });
+  });
+  it("refuse sans secret", async () => {
+    await expect(ensureWebhook({ APP_ENV: "prod" } as any, "https://w.test", mk([]).deps)).rejects.toThrow(/ZERNIO_WEBHOOK_SECRET/);
   });
 });

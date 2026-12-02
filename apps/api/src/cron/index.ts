@@ -56,18 +56,24 @@ export async function handleScheduled(event: ScheduledEventLike, env: Bindings, 
     const now = new Date(event?.scheduledTime ?? Date.now());
     let db: Db;
     try { db = getSupabaseAdmin(env); } catch (e) { log("error", "cron.no_db", { error: errMsg(e) }); return; }
-    // Rattrapage : articles sans embedding (ajoutés en SQL…) → indexés par petits lots, à chaque passage (15 min).
-    try {
-      const r = await indexMissingItems(env, { limit: 5 });
-      if (r.indexed || r.failed) log("info", "cron.catalog_backfill", { ...r });
-    } catch (e) { log("warn", "cron.catalog_backfill_failed", { error: errMsg(e) }); }
+    // 1) Tâches quotidiennes D'ABORD : elles ont besoin de leur budget d'appels externes (50 par exécution sur le plan gratuit).
     const daily: [string, () => Promise<JobResult>][] = [
       ["appointment_reminders", () => runAppointmentReminders(env)],
       ["purge", () => runPurge(db, now)]
     ];
+    let ranDaily = false;
     for (const [job, fn] of daily) {
       if (await ranRecently(db, job, now)) continue;
+      ranDaily = true;
       await runJob(db, job, now, fn);
+    }
+    // 2) Rattrapage du catalogue (articles sans embedding, ex. ajoutés en SQL) : UN article par passage, et jamais
+    //    dans une exécution qui vient de faire une tâche quotidienne (budget d'appels déjà entamé).
+    if (!ranDaily) {
+      try {
+        const r = await indexMissingItems(env, { limit: 1 });
+        if (r.indexed || r.failed) log("info", "cron.catalog_backfill", { ...r });
+      } catch (e) { log("warn", "cron.catalog_backfill_failed", { error: errMsg(e) }); }
     }
   })().catch((e) => log("error", "cron.crashed", { error: errMsg(e) }));
   ctx.waitUntil(work);

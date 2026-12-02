@@ -10,11 +10,12 @@ import { indexMissingItems } from '../../ai/backfill';
 import { getBotAccess } from '../../bot/access';
 import { confirmPaymentReceived, sendBusinessReply, resumeBot } from '../../engine/index';
 import { startConnection, getConnectionStatus } from '../../whatsapp/index';
+import { ensureWebhook } from '../../whatsapp/connect';
 import type { AiService, BotAccess } from '@template/shared';
 
 export const aiService = (env: Bindings): AiService => createAiService(env);
 export const reindexItem = (env: Bindings, itemId: string): Promise<void> => indexCatalogItem(env, itemId).then(() => undefined);
-export const reindexMissing = (env: Bindings, businessId: string) => indexMissingItems(env, { businessId, limit: 4 });
+export const reindexMissing = (env: Bindings, businessId: string) => indexMissingItems(env, { businessId, limit: 2 });
 export const botAccess = (env: Bindings, botId: string): Promise<BotAccess> => getBotAccess(env, botId);
 
 type Who = { businessId: string; userId?: string };
@@ -43,3 +44,17 @@ export const whatsappStatus = async (env: Bindings, a: Who): Promise<{ connected
   const s = await getConnectionStatus(env, await botIdOf(env, a.businessId));
   return { connected: s.status === 'connected', status: s.status, phoneNumber: s.phoneNumber };
 };
+
+/**
+ * Vérifie/répare le webhook Zernio de ce Worker. Sans `force`, au plus une fois par heure (marqueur KV) : appelé en douce par le tableau de bord.
+ * Renvoie null si rien n'a été fait (déjà vérifié récemment).
+ */
+export async function ensureWhatsappWebhook(env: Bindings, publicApiUrl: string, force: boolean) {
+  const key = 'wa:webhook:checked';
+  if (!force && env.CACHE) {
+    try { if (await env.CACHE.get(key)) return null; } catch { /* KV indisponible : on vérifie */ }
+  }
+  const r = await ensureWebhook(env, publicApiUrl);
+  if (env.CACHE) await env.CACHE.put(key, '1', { expirationTtl: 3600 }).catch(() => undefined);
+  return r;
+}

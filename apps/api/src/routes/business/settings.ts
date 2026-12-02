@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { beginWhatsappConnection, botAccess, whatsappStatus } from './adapters';
+import { beginWhatsappConnection, botAccess, ensureWhatsappWebhook, whatsappStatus } from './adapters';
 import { resolveBusinessAccess } from '../../db/businesses';
 import { db, ok, parseBody, unwrap, unwrapCount, type Ctx } from './http';
 import { ApiError, type BusinessEnv, type Row } from './types';
@@ -177,6 +177,8 @@ settingsRoutes.patch('/bot/enabled', async (c) => {
 settingsRoutes.post('/whatsapp/connect', async (c) => {
   try {
     const { url, connected } = await beginWhatsappConnection(c.env, { businessId: c.var.businessId });
+    // Numéro relié : on s'assure aussi que Zernio nous envoie les messages (sinon l'assistant resterait muet).
+    if (connected) await ensureWhatsappWebhook(c.env, new URL(c.req.url).origin, true).catch((e) => console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-webhook', message: String(e) })));
     return ok(c, { url, connected });
   } catch (e) {
     console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-connect', message: String(e) }));
@@ -191,5 +193,17 @@ settingsRoutes.get('/whatsapp/status', async (c) => {
   } catch (e) {
     console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-status', message: String(e) }));
     throw new ApiError(502, 'statut_indisponible', "Impossible de vérifier la connexion WhatsApp pour le moment.");
+  }
+});
+
+/** Répare la réception des messages : crée / réactive le webhook Zernio vers ce Worker. `{ force: true }` = vérification immédiate. */
+settingsRoutes.post('/whatsapp/webhook', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { force?: boolean };
+  try {
+    const r = await ensureWhatsappWebhook(c.env, new URL(c.req.url).origin, body?.force === true);
+    return ok(c, r ? { checked: true, action: r.action } : { checked: false });
+  } catch (e) {
+    console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-webhook', message: String(e) }));
+    throw new ApiError(502, 'webhook_impossible', "Impossible de configurer la réception des messages pour le moment. Vérifiez la clé Zernio et le secret du webhook dans Cloudflare.");
   }
 });

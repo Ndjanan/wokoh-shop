@@ -193,3 +193,27 @@ export async function registerWebhook(env: Bindings, publicApiUrl: string, deps:
     }
   });
 }
+
+export type EnsureWebhookResult = { action: "created" | "updated"; url: string; wasActive?: boolean };
+
+/**
+ * S'assure que Zernio envoie bien les messages à CE Worker : crée le webhook s'il manque, ou le met à jour
+ * (réactivation, secret, événements) s'il existe. Idempotent. Un webhook est désactivé AUTOMATIQUEMENT par Zernio après
+ * 10 échecs consécutifs : c'est la cause classique d'un assistant qui ne reçoit plus rien (aucun message dans `webhook_events`).
+ */
+export async function ensureWebhook(env: Bindings, publicApiUrl: string, deps: Pick<ConnectDeps, "client"> = { client: createZernioClient(env) }): Promise<EnsureWebhookResult> {
+  if (!env.ZERNIO_WEBHOOK_SECRET) throw new Error("ZERNIO_WEBHOOK_SECRET manquant dans les secrets du Worker");
+  const url = `${publicApiUrl.replace(/\/$/, "")}/webhooks/zernio`;
+  const events = [...ZERNIO_WEBHOOK_EVENTS];
+  const list: any = await deps.client.request("/v1/webhooks/settings", { retries: 1 });
+  const hooks: any[] = list?.webhooks ?? list?.data ?? (Array.isArray(list) ? list : []);
+  const mine = hooks.find((h) => String(h?.url ?? "").replace(/\/$/, "") === url);
+  if (!mine) {
+    await deps.client.request("/v1/webhooks/settings", { method: "POST", body: { name: `Assistant ${env.APP_ENV}`.slice(0, 50), url, secret: env.ZERNIO_WEBHOOK_SECRET, events, isActive: true } });
+    return { action: "created", url };
+  }
+  const id = mine._id ?? mine.id;
+  if (!id) throw new ZernioError("Webhook Zernio sans identifiant", "server", 502, "webhook_id_missing", mine);
+  await deps.client.request("/v1/webhooks/settings", { method: "PUT", body: { _id: id, url, secret: env.ZERNIO_WEBHOOK_SECRET, events, isActive: true } });
+  return { action: "updated", url, wasActive: mine.isActive !== false };
+}

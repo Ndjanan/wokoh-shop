@@ -45,6 +45,16 @@ export default function SettingsPage() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!data, waConnected]);
+  // Numéro connecté : on vérifie en douce (au plus 1 fois/heure côté serveur) que Zernio envoie bien les messages à l'assistant.
+  useEffect(() => {
+    if (waConnected) void api.post("/whatsapp/webhook", {}).catch(() => undefined);
+  }, [waConnected]);
+  const [repairing, setRepairing] = useState(false);
+  async function repairWebhook() {
+    setRepairing(true);
+    try { await api.post("/whatsapp/webhook", { force: true }); toast("Réception des messages vérifiée et réparée."); }
+    catch (err) { toast(errorMessage(err), "error"); } finally { setRepairing(false); }
+  }
   const up = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   async function save(e: FormEvent) {
@@ -97,6 +107,7 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between gap-2"><b className="text-lg">WhatsApp</b>{wa?.connected ? <Badge tone="green">Connecté</Badge> : <Badge tone="orange">Non connecté</Badge>}</div>
         {wa?.connected ? <p>Numéro connecté : <b>{phoneDisplay(wa.phone_number)}</b></p> : <p className="text-slate-700">Connectez le numéro WhatsApp Business de votre commerce pour que l'assistant puisse répondre.</p>}
         <Button className={wa?.connected ? "btn-secondary w-full" : "btn-primary w-full"} loading={connecting} onClick={connect}>{wa?.connected ? "Reconnecter mon numéro" : "Connecter mon WhatsApp"}</Button>
+        {wa?.connected && <Button className="btn-ghost btn-sm w-full" loading={repairing} onClick={repairWebhook}>L'assistant ne répond pas ? Réparer la réception des messages</Button>}
       </section>
 
       <form onSubmit={save} noValidate className="space-y-4">

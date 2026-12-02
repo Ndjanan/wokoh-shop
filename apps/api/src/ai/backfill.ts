@@ -35,6 +35,7 @@ export async function indexMissingItems(env: AiEnv & Parameters<typeof getSupaba
     } catch (e) {
       failed++;
       if (e instanceof AiUnavailableError) break; // quota / panne IA : on réessaiera au prochain passage
+      if (/too many subrequests/i.test(String((e as Error)?.message ?? e))) break; // budget d'appels de l'exécution épuisé : reprise au prochain passage
       console.error(JSON.stringify({ level: 'error', msg: 'backfill.item_failed', item: id, error: e instanceof Error ? e.message : String(e) }));
     }
   }
