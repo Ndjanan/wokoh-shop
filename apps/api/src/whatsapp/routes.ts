@@ -91,7 +91,14 @@ export async function processZernioWebhook(input: WebhookInput, deps: RouteDeps,
           await deps.store.markWebhookProcessed("zernio", eventId);
           return { status: 200, body: { data: { received: true, ignored: "unknown_account" } } };
         }
-        if (ev.zernioConversationId) await deps.store.upsertConversationLink(account.botId, ev.job.from, ev.zernioConversationId);
+        // Le lien conversation est utile pour répondre, mais son échec ne doit pas empêcher d'enfiler le message.
+        if (ev.zernioConversationId) {
+          try { await deps.store.upsertConversationLink(account.botId, ev.job.from, ev.zernioConversationId); }
+          catch (e) {
+            deps.log("error", "conversation_link_failed", { eventId, error: String((e as Error).message) });
+            await deps.store.recordWebhookError?.("zernio", eventId, `Lien conversation: ${String((e as Error).message)}`);
+          }
+        }
         await deps.enqueue({ ...ev.job, botId: account.botId, businessId: account.businessId });
         break; // `processed_at` sera posé par le consommateur une fois le message traité
       }
@@ -125,6 +132,7 @@ export async function processZernioWebhook(input: WebhookInput, deps: RouteDeps,
   } catch (e) {
     // Échec après enregistrement : 503 => Zernio réessaie ; le doublon non traité sera ré-enfilé.
     deps.log("error", "webhook_dispatch_failed", { eventId, kind: ev.kind, error: String((e as Error).message) });
+    await deps.store.recordWebhookError?.("zernio", eventId, `Webhook (${ev.kind}): ${String((e as Error)?.message ?? e)}`);
     return { status: 503, body: err("dispatch_failed", "Traitement différé.") };
   }
   return { status: 200, body: { data: { received: true } } };

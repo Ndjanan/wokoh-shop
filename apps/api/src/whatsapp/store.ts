@@ -23,6 +23,8 @@ export interface WhatsappStore {
   /** Enregistre l'événement (unique provider+event_id). `inserted=false` = doublon. */
   insertWebhookEvent(provider: string, eventId: string, payload: unknown): Promise<WebhookInsertResult>;
   markWebhookProcessed(provider: string, eventId: string): Promise<void>;
+  /** Garde la raison d'un échec dans `payload._processing` (affichée par le diagnostic). Ne doit jamais lever. */
+  recordWebhookError?(provider: string, eventId: string, detail: string): Promise<void>;
   /** Mémorise la conversation Zernio d'un client (nécessaire pour répondre via l'API inbox). */
   upsertConversationLink(botId: string, phone: string, zernioConversationId: string): Promise<void>;
   getConversationLink(botId: string, phone: string): Promise<string | null>;
@@ -77,6 +79,14 @@ export function createSupabaseWhatsappStore(db: SupabaseClient): WhatsappStore {
     async markWebhookProcessed(provider, eventId) {
       const { error } = await db.from("webhook_events").update({ processed_at: new Date().toISOString() }).eq("provider", provider).eq("event_id", eventId);
       if (error) throw new Error(`Supabase: ${error.message}`);
+    },
+    async recordWebhookError(provider, eventId, detail) {
+      try {
+        const { data } = await db.from("webhook_events").select("payload").eq("provider", provider).eq("event_id", eventId).maybeSingle();
+        if (!data) return;
+        const payload = { ...((data.payload as Record<string, unknown>) ?? {}), _processing: { status: "error", detail: detail.slice(0, 400), at: new Date().toISOString() } };
+        await db.from("webhook_events").update({ payload }).eq("provider", provider).eq("event_id", eventId);
+      } catch { /* best effort */ }
     },
     async upsertConversationLink(botId, phone, zid) {
       const { error } = await db
