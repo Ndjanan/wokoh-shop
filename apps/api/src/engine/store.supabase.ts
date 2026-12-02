@@ -17,7 +17,8 @@ function ok(r: { data: any; error: { message: string; code?: string } | null }):
   return r.data;
 }
 
-const IMAGE_COLS = "catalog_item_images(storage_path, enhanced_storage_path, position)";
+// Deux clés étrangères existent (simple + composite, migration 0008) : on nomme la composite pour lever l'ambiguïté PostgREST.
+const IMAGE_COLS = "catalog_item_images!catalog_item_images_item_cfk(storage_path, enhanced_storage_path, position)";
 
 /** Une variante mal formée (ajout manuel en SQL) ne doit jamais faire planter le bot : on garde seulement { name, options[] } valides. */
 function cleanVariants(v: unknown): { name: string; options: string[] }[] {
@@ -147,7 +148,7 @@ export function createSupabaseEngineStore(db: SupabaseClient): EngineStore {
       return rows.map(mapItem);
     },
     async listServices(businessId) {
-      const rows = ok(await db.from("services").select(`id, catalog_item_id, duration_minutes, buffer_minutes, is_active, catalog_items!inner(*, ${IMAGE_COLS})`).eq("catalog_items.business_id", businessId).eq("is_active", true)) ?? [];
+      const rows = ok(await db.from("services").select(`id, catalog_item_id, duration_minutes, buffer_minutes, is_active, catalog_items!services_item_cfk!inner(*, ${IMAGE_COLS})`).eq("catalog_items.business_id", businessId).eq("is_active", true)) ?? [];
       return rows.map((r: any): ServiceRow => ({
         id: r.id, catalogItemId: r.catalog_item_id, durationMinutes: r.duration_minutes, bufferMinutes: r.buffer_minutes ?? 0, isActive: !!r.is_active,
         item: mapItem({ ...r.catalog_items, kind: "service" })
