@@ -19,12 +19,19 @@ function ok(r: { data: any; error: { message: string; code?: string } | null }):
 
 const IMAGE_COLS = "catalog_item_images(storage_path, enhanced_storage_path, position)";
 
+/** Une variante mal formée (ajout manuel en SQL) ne doit jamais faire planter le bot : on garde seulement { name, options[] } valides. */
+function cleanVariants(v: unknown): { name: string; options: string[] }[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x) => x && typeof x === "object" && typeof (x as any).name === "string" && Array.isArray((x as any).options))
+    .map((x: any) => ({ name: x.name, options: x.options.filter((o: unknown) => typeof o === "string") }));
+}
+
 function mapItem(r: any): CatalogItem {
   const imgs: any[] = [...(r.catalog_item_images ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const first = imgs[0];
   return {
     id: r.id, businessId: r.business_id, kind: r.kind ?? "product", name: r.name, description: r.description, aiDescription: r.ai_description,
-    priceXaf: Number(r.price_xaf ?? 0), variants: Array.isArray(r.variants) ? r.variants : [],
+    priceXaf: Number(r.price_xaf ?? 0), variants: cleanVariants(r.variants),
     stockQuantity: r.stock_quantity ?? null, isAvailable: r.is_available !== false, category: r.category,
     imagePath: first ? first.enhanced_storage_path ?? first.storage_path ?? null : null
   };

@@ -35,6 +35,16 @@ export default function SettingsPage() {
     setF({ business_name: m.business_name, business_type: m.business_type ?? "", phone: phoneDisplay(m.phone), city: m.city ?? "", address: m.address ?? "", tone: m.tone, momo_number: phoneDisplay(m.momo_number), payment_link: m.payment_link ?? "", payment_instructions: m.payment_instructions ?? "",
       bot_name: data.bot?.name ?? "", welcome_message: data.bot?.welcome_message ?? "", faq: m.levels_enabled.faq, catalog: m.levels_enabled.catalog, ai: m.levels_enabled.ai });
   }, [data]);
+  // À l'ouverture (ou au retour de Zernio : ?connected=1) : si WhatsApp n'est pas marqué connecté, on vérifie chez Zernio.
+  // Un numéro déjà connecté là-bas est alors relié automatiquement, sans rien faire.
+  const waConnected = data?.whatsapp?.connected;
+  useEffect(() => {
+    if (!data || waConnected) return;
+    let alive = true;
+    api.get<{ connected: boolean }>("/whatsapp/status").then(async (st) => { if (alive && st.connected) { await refreshMe(); reload(); } }).catch(() => undefined);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!data, waConnected]);
   const up = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
   async function save(e: FormEvent) {
@@ -63,8 +73,11 @@ export default function SettingsPage() {
 
   async function connect() {
     setConnecting(true);
-    try { const { url } = await api.post<{ url: string }>("/whatsapp/connect"); window.location.assign(url); }
-    catch (err) { toast(errorMessage(err), "error"); setConnecting(false); }
+    try {
+      const r = await api.post<{ url: string | null; connected?: boolean }>("/whatsapp/connect");
+      if (r.connected || !r.url) { toast("Votre numéro WhatsApp est relié."); await refreshMe(); reload(); setConnecting(false); return; }
+      window.location.assign(r.url);
+    } catch (err) { toast(errorMessage(err), "error"); setConnecting(false); }
   }
 
   if (loading) return <Spinner />;

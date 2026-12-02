@@ -25,7 +25,8 @@ export interface ConnectionStatus {
   zernioAccountId?: string;
 }
 
-export interface StartConnectionResult { authUrl: string; state?: string; profileId: string }
+/** `alreadyConnected` : un numéro WhatsApp déjà connecté chez Zernio a été reconnu et relié tout seul (pas d'adresse à ouvrir). */
+export interface StartConnectionResult { authUrl: string; state?: string; profileId: string; alreadyConnected?: boolean; phoneNumber?: string }
 
 export interface ConnectDeps {
   client: ZernioClient;
@@ -34,7 +35,7 @@ export interface ConnectDeps {
 }
 
 export interface StartConnectionOptions {
-  /** Défaut : `${PUBLIC_DASHBOARD_URL}/whatsapp?connected=1`. À VÉRIFIER avec IA-4 (route réelle du tableau de bord). */
+  /** Défaut : `${PUBLIC_DASHBOARD_URL}/parametres?connected=1` (page Paramètres du tableau de bord). */
   redirectUrl?: string;
   /** Coexistence (défaut) ou Cloud API seule. */
   onboarding?: "business_app" | "api";
@@ -64,13 +65,51 @@ async function ensureProfile(deps: ConnectDeps, botId: string, businessId: strin
   return id;
 }
 
+
+/**
+ * Reconnaît un numéro WhatsApp DÉJÀ connecté dans le compte Zernio du commerçant (créé à la main, ou sous un autre profil)
+ * et le relie à ce commerce, sans repasser par la connexion Meta. Prudence multi-commerces : on n'adopte que
+ *  - un compte déjà relié à CE bot, ou
+ *  - l'unique compte WhatsApp actif non relié à un autre commerce (s'il y en a plusieurs, on ne devine pas).
+ */
+async function adoptExistingAccount(deps: ConnectDeps, botId: string, businessId: string): Promise<(ConnectionStatus & { profileId?: string }) | null> {
+  try {
+    const res: any = await deps.client.request("/v1/accounts", { retries: 1 });
+    const list: any[] = res?.accounts ?? res?.data ?? [];
+    const active = list.filter((a) => (a.platform ?? "").toLowerCase() === "whatsapp" && a.isActive !== false && a.status !== "disconnected");
+    const candidates: { a: any; id: string; owner: Awaited<ReturnType<WhatsappStore["findAccountByZernioId"]>> }[] = [];
+    for (const a of active) {
+      const id = String(a._id ?? a.id ?? a.accountId ?? "");
+      if (id) candidates.push({ a, id, owner: await deps.store.findAccountByZernioId(id) });
+    }
+    const mine = candidates.filter((x) => x.owner?.botId === botId);
+    const free = candidates.filter((x) => !x.owner);
+    const pick = mine[0] ?? (free.length === 1 ? free[0] : undefined);
+    if (!pick) return null;
+    const phone = pick.a.username ?? pick.a.phoneNumber ?? pick.a.displayPhoneNumber ?? pick.owner?.phoneNumber ?? undefined;
+    const profileId = String(pick.a.profileId ?? pick.a.profile?._id ?? pick.a.profile?.id ?? pick.owner?.zernioProfileId ?? "") || undefined;
+    await deps.store.upsertAccount({
+      botId, businessId, zernioAccountId: pick.id, zernioProfileId: profileId,
+      phoneNumber: phone ? String(phone) : undefined, connectionStatus: "connected", coexistence: pick.owner?.coexistence ?? false
+    });
+    return { status: "connected", phoneNumber: phone ? String(phone) : undefined, zernioAccountId: pick.id, profileId };
+  } catch {
+    return null; // Zernio injoignable : on retombe sur le parcours normal
+  }
+}
+
 export async function startConnection(env: Bindings, botId: string, opts: StartConnectionOptions = {}, deps: ConnectDeps = defaultDeps(env)): Promise<StartConnectionResult> {
   const account = await deps.store.findAccountByBotId(botId);
   // Le business_id vient du bot : l'appelant (IA-4) a déjà vérifié que ce bot appartient au commerçant du JWT.
   const businessId = account?.businessId ?? (await resolveBusinessId(env, botId));
+  // Numéro déjà connecté chez Zernio ? On le relie directement (sauf si l'utilisateur demande explicitement de reconnecter).
+  if (account?.connectionStatus !== "connected") {
+    const adopted = await adoptExistingAccount(deps, botId, businessId);
+    if (adopted) return { authUrl: "", profileId: adopted.profileId ?? "", alreadyConnected: true, phoneNumber: adopted.phoneNumber };
+  }
   const profileId = await ensureProfile(deps, botId, businessId, account?.zernioProfileId ?? null);
 
-  const redirect = opts.redirectUrl ?? `${deps.publicDashboardUrl.replace(/\/$/, "")}/whatsapp?connected=1`;
+  const redirect = opts.redirectUrl ?? `${deps.publicDashboardUrl.replace(/\/$/, "")}/parametres?connected=1`;
   const onboarding = opts.onboarding ?? "business_app";
   const res = await deps.client.request<{ authUrl?: string; state?: string }>("/v1/connect/whatsapp", {
     query: { profileId, redirect_url: redirect, onboarding, signup: "hosted" }
@@ -96,7 +135,12 @@ async function resolveBusinessId(env: Bindings, botId: string): Promise<string> 
  */
 export async function getConnectionStatus(env: Bindings, botId: string, deps: ConnectDeps = defaultDeps(env)): Promise<ConnectionStatus> {
   const row = await deps.store.findAccountByBotId(botId);
-  if (!row || !row.zernioProfileId) return { status: "not_started" };
+  if (!row || !row.zernioProfileId) {
+    // Rien d'enregistré : un numéro déjà connecté chez Zernio est relié automatiquement.
+    const businessId = row?.businessId ?? (await resolveBusinessId(env, botId).catch(() => null));
+    const adopted = businessId ? await adoptExistingAccount(deps, botId, businessId) : null;
+    return adopted ? { status: "connected", phoneNumber: adopted.phoneNumber, zernioAccountId: adopted.zernioAccountId } : { status: "not_started" };
+  }
 
   const known = row.connectionStatus;
   if (known === "connected" && row.zernioAccountId) {
@@ -121,6 +165,10 @@ export async function getConnectionStatus(env: Bindings, botId: string, deps: Co
   } catch (e) {
     if (e instanceof ZernioError && (e.kind === "auth" || e.kind === "inbox_required")) return { status: "error" };
     // Zernio injoignable : on renvoie l'état connu plutôt que de casser l'écran.
+  }
+  if (known !== "disconnected") {
+    const adopted = await adoptExistingAccount(deps, botId, row.businessId);
+    if (adopted) return { status: "connected", phoneNumber: adopted.phoneNumber, zernioAccountId: adopted.zernioAccountId, coexistence: row.coexistence };
   }
   return { status: known === "disconnected" ? "disconnected" : "pending", phoneNumber: row.phoneNumber ?? undefined, coexistence: row.coexistence };
 }

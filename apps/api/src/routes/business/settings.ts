@@ -176,8 +176,8 @@ settingsRoutes.patch('/bot/enabled', async (c) => {
 // ---------- Connexion WhatsApp (IA-2) ----------
 settingsRoutes.post('/whatsapp/connect', async (c) => {
   try {
-    const { url } = await beginWhatsappConnection(c.env, { businessId: c.var.businessId });
-    return ok(c, { url });
+    const { url, connected } = await beginWhatsappConnection(c.env, { businessId: c.var.businessId });
+    return ok(c, { url, connected });
   } catch (e) {
     console.error(JSON.stringify({ level: 'error', scope: 'business-api', action: 'wa-connect', message: String(e) }));
     throw new ApiError(502, 'connexion_impossible', 'Impossible de lancer la connexion WhatsApp pour le moment. Réessayez dans un instant.');

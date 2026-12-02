@@ -30,7 +30,7 @@ export function fallbackDescription(item: CatalogItemRecord): string {
 }
 
 function sourceText(item: CatalogItemRecord): string {
-  const variants = (item.variants ?? []).map((v) => `${v.name}: ${v.options.join(', ')}`).join('; ');
+  const variants = (Array.isArray(item.variants) ? item.variants : []).filter((v) => v && Array.isArray(v.options)).map((v) => `${v.name}: ${v.options.join(', ')}`).join('; ');
   return [item.name, item.category, item.description, variants].filter(Boolean).join('. ');
 }
 

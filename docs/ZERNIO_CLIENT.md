@@ -13,3 +13,9 @@ Le code est écrit d'après la documentation Zernio mais **n'a jamais été exé
 
 ## Règles Meta à respecter
 Fenêtre de 24 h pour répondre librement ; au-delà, modèles approuvés (`docs/TEMPLATES_WHATSAPP.md`) ; STOP honoré ; coût des conversations à décider (`docs/COUTS.md`).
+
+## Numéro déjà connecté chez Zernio : liaison automatique
+Pas besoin de SQL ni de reconnecter le numéro. Dans **Paramètres**, l'ouverture de la page (ou le bouton « Connecter mon WhatsApp ») interroge Zernio :
+si un compte WhatsApp actif existe déjà, il est relié automatiquement à ce commerce (`whatsapp_accounts`), sans repasser par Meta.
+Règle de prudence : on ne relie que le compte déjà lié à ce bot, ou l'**unique** compte WhatsApp actif non lié à un autre commerce. S'il y en a plusieurs, on ne devine pas : parcours de connexion normal.
+Il reste à déclarer le webhook dans Zernio (`<URL du Worker>/webhooks/zernio`, même secret que `ZERNIO_WEBHOOK_SECRET`) puis à allumer l'assistant.

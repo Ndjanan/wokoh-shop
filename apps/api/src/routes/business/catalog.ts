@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { AiUnavailableError } from '../../../../../packages/shared/src/contracts';
-import { aiService, reindexItem } from './adapters';
+import { aiService, reindexItem, reindexMissing } from './adapters';
 import { background, db, getOwned, idParam, ok, pageSchema, paginate, parseBody, parseQuery, rangeOf, unwrap, type Ctx } from './http';
 import { assertOwnPath, BUCKET, IMAGE_TYPES, imagePrefix, MAX_IMAGES_PER_ITEM, signPaths } from './storage';
 import { ApiError, type BusinessEnv, type Row } from './types';
@@ -109,6 +109,16 @@ catalogRoutes.get('/catalog', async (c) => {
   const rows = unwrap(await query.order('created_at', { ascending: false }).range(from, to), 'catalog:list') as Row[];
   const { items, meta } = paginate(rows, page, limit);
   return ok(c, await serialize(c, items), meta);
+});
+
+/** Synchronise l'assistant avec le catalogue : indexe les articles jamais indexés (ex. ajoutés en SQL). Rappeler tant que remaining > 0. */
+catalogRoutes.post('/catalog/reindex', async (c) => {
+  try {
+    return ok(c, await reindexMissing(c.env, c.var.businessId));
+  } catch (e) {
+    if (e instanceof AiUnavailableError) throw new ApiError(503, 'ia_indisponible', "L'assistant est momentanément indisponible. Réessayez dans quelques minutes.");
+    throw e;
+  }
 });
 
 catalogRoutes.get('/catalog/:id', async (c) => {

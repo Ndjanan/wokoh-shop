@@ -6,6 +6,7 @@ import type { Bindings } from '../../env';
 import { getSupabaseAdmin } from '../../auth/index';
 import { createAiService } from '../../ai/index';
 import { indexCatalogItem } from '../../ai/search';
+import { indexMissingItems } from '../../ai/backfill';
 import { getBotAccess } from '../../bot/access';
 import { confirmPaymentReceived, sendBusinessReply, resumeBot } from '../../engine/index';
 import { startConnection, getConnectionStatus } from '../../whatsapp/index';
@@ -13,6 +14,7 @@ import type { AiService, BotAccess } from '@template/shared';
 
 export const aiService = (env: Bindings): AiService => createAiService(env);
 export const reindexItem = (env: Bindings, itemId: string): Promise<void> => indexCatalogItem(env, itemId).then(() => undefined);
+export const reindexMissing = (env: Bindings, businessId: string) => indexMissingItems(env, { businessId, limit: 4 });
 export const botAccess = (env: Bindings, botId: string): Promise<BotAccess> => getBotAccess(env, botId);
 
 type Who = { businessId: string; userId?: string };
@@ -33,9 +35,9 @@ async function botIdOf(env: Bindings, businessId: string): Promise<string> {
   return (data as { id: string }).id;
 }
 
-export const beginWhatsappConnection = async (env: Bindings, a: Who): Promise<{ url: string }> => {
+export const beginWhatsappConnection = async (env: Bindings, a: Who): Promise<{ url: string | null; connected: boolean }> => {
   const r = await startConnection(env, await botIdOf(env, a.businessId));
-  return { url: r.authUrl };
+  return r.alreadyConnected ? { url: null, connected: true } : { url: r.authUrl, connected: false };
 };
 export const whatsappStatus = async (env: Bindings, a: Who): Promise<{ connected: boolean; status: string; phoneNumber?: string }> => {
   const s = await getConnectionStatus(env, await botIdOf(env, a.businessId));

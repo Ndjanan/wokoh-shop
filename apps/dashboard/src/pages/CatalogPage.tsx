@@ -1,7 +1,8 @@
-import { ImageOff, Package, Plus, Search } from "lucide-react";
+import { ImageOff, Package, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, EmptyState, ErrorBox, PageHeader, Spinner } from "../components/ui";
+import { Badge, Button, EmptyState, ErrorBox, PageHeader, Spinner } from "../components/ui";
+import { useToast } from "../components/toast";
 import { api, errorMessage } from "../lib/api";
 import { formatXaf } from "../lib/format";
 import type { CatalogItem } from "../lib/types";
@@ -24,6 +25,24 @@ export default function CatalogPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const toast = useToast();
+
+  /** Fait connaître à l'assistant les articles jamais indexés (ex. ajoutés en SQL) : lots de 4, jusqu'à ce qu'il n'en reste plus. */
+  async function syncAssistant() {
+    setSyncing(true);
+    try {
+      let done = 0, remaining = 1, guard = 0, stalled = 0;
+      while (remaining > 0 && guard++ < 40) {
+        const r = await api.post<{ indexed: number; failed: number; remaining: number }>("/catalog/reindex");
+        done += r.indexed; remaining = r.remaining;
+        stalled = r.indexed === 0 ? stalled + 1 : 0;
+        if (stalled >= 2) break;
+      }
+      if (remaining > 0) toast(`${done} article(s) synchronisé(s), ${remaining} restent : réessayez dans quelques minutes.`, "error");
+      else toast(done > 0 ? `Assistant à jour : ${done} article(s) synchronisé(s).` : "Votre assistant connaît déjà tous vos articles.");
+    } catch (e) { toast(errorMessage(e), "error"); } finally { setSyncing(false); }
+  }
 
   const load = useCallback(async (p: number, reset: boolean, query: string, k: string) => {
     setLoading(true); setError(null);
@@ -43,7 +62,10 @@ export default function CatalogPage() {
   return (
     <>
       <PageHeader title="Mon catalogue" subtitle="Ce que votre assistant peut proposer à vos clients."
-        action={<Link to="/catalogue/nouveau" className="btn-primary btn-sm shrink-0"><Plus size={18} /> Ajouter</Link>} />
+        action={<div className="flex shrink-0 gap-2">
+          <Button className="btn-secondary btn-sm" loading={syncing} onClick={() => void syncAssistant()} title="Apprend vos articles à l'assistant"><RefreshCw size={16} /> Synchroniser</Button>
+          <Link to="/catalogue/nouveau" className="btn-primary btn-sm"><Plus size={18} /> Ajouter</Link>
+        </div>} />
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-3 top-3.5 text-slate-500" size={20} />
         <input className="input pl-10" type="search" placeholder="Rechercher un article" aria-label="Rechercher un article" value={q} onChange={(e) => setQ(e.target.value)} />

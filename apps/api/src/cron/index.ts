@@ -5,6 +5,7 @@
 import type { Bindings } from "../env";
 import { getSupabaseAdmin } from "../auth/index";
 import * as engine from "../engine/index";
+import { indexMissingItems } from "../ai/backfill";
 
 export interface ScheduledEventLike { cron?: string; scheduledTime?: number }
 export interface ExecutionContextLike { waitUntil(p: Promise<unknown>): void }
@@ -55,6 +56,11 @@ export async function handleScheduled(event: ScheduledEventLike, env: Bindings, 
     const now = new Date(event?.scheduledTime ?? Date.now());
     let db: Db;
     try { db = getSupabaseAdmin(env); } catch (e) { log("error", "cron.no_db", { error: errMsg(e) }); return; }
+    // Rattrapage : articles sans embedding (ajoutés en SQL…) → indexés par petits lots, à chaque passage (15 min).
+    try {
+      const r = await indexMissingItems(env, { limit: 5 });
+      if (r.indexed || r.failed) log("info", "cron.catalog_backfill", { ...r });
+    } catch (e) { log("warn", "cron.catalog_backfill_failed", { error: errMsg(e) }); }
     const daily: [string, () => Promise<JobResult>][] = [
       ["appointment_reminders", () => runAppointmentReminders(env)],
       ["purge", () => runPurge(db, now)]
