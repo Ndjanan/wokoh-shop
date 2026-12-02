@@ -144,7 +144,7 @@ export function buildWhatsappRoutes(getDeps: (env: Bindings) => RouteDeps = defa
       signature: c.req.header("X-Zernio-Signature") ?? c.req.header("X-Late-Signature"),
       eventHeader: c.req.header("X-Zernio-Event"),
       eventIdHeader: c.req.header("X-Zernio-Event-Id") ?? c.req.header("X-Late-Event-Id"),
-      secret: c.env.ZERNIO_WEBHOOK_SECRET
+      secret: c.env.ZERNIO_WEBHOOK_SECRET?.trim() // un espace / retour à la ligne collé avec le secret ne doit pas casser la signature
     }, deps, background);
     return c.json(out.body, out.status as ContentfulStatusCode);
   });
