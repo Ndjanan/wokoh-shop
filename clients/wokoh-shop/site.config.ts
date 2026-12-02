@@ -10,7 +10,7 @@ const config: Partial<ClientSiteConfig> = {
   primaryColor: '#1F5BFF',
   secondaryColor: '#1648D6',
   websiteUrl: 'https://wokoh-shop.viro9543.workers.dev',
-  whatsappNumber: '237600000000', // format 237XXXXXXXXX, sans + ni espace  ← À REMPLACER
+  whatsappNumber: '237654888084', // format 237XXXXXXXXX, sans + ni espace  ← À REMPLACER
   email: 'contact@exemple.cm',
   city: 'Yaoundé',
   address: 'Adresse complète',
