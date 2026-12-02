@@ -35,6 +35,7 @@ export interface CartLine { itemId: string; name: string; variant: Record<string
 export type Flow = "idle" | "order" | "appointment" | "recommend" | "choose_item" | "cancel_appointment" | "photo_pick";
 
 export interface OrderDraft {
+  page?: number; // page de la liste d'articles (8 par page)
   step: "item" | "variants" | "quantity" | "more" | "delivery_mode" | "address" | "name" | "phone" | "confirm";
   pending?: { itemId: string; chosen: Record<string, string>; variantIdx: number };
   deliveryMode?: "delivery" | "pickup";

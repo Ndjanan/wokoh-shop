@@ -10,6 +10,8 @@ const Y = (c: Ctx, vous: string, tu: string) => (tone(c) === "decontracte" ? tu 
 const cartTotal = (cart: CartLine[]) => cart.reduce((s, l) => s + l.unitPriceXaf * l.quantity, 0);
 const lineLabel = (l: CartLine) => `${l.quantity} × ${l.name}${Object.keys(l.variant).length ? ` (${Object.values(l.variant).join(", ")})` : ""}`;
 
+const ORDER_PAGE_SIZE = 8;
+
 async function products(c: Ctx): Promise<CatalogItem[]> {
   return (await c.data.catalog()).filter((i) => i.kind === "product");
 }
@@ -32,8 +34,13 @@ export async function promptStep(c: Ctx) {
   if (!o) return;
   switch (o.step) {
     case "item": {
-      const list = (await products(c)).slice(0, 8);
+      const all = await products(c);
+      const pages = Math.max(1, Math.ceil(all.length / ORDER_PAGE_SIZE));
+      const page = Math.min(Math.max(o.page ?? 0, 0), pages - 1);
+      o.page = page;
+      const list = all.slice(page * ORDER_PAGE_SIZE, (page + 1) * ORDER_PAGE_SIZE);
       await showItemList(c, list, Y(c, "Quel article souhaitez-vous commander ? Répondez par le numéro ou le nom :", "Quel article tu veux commander ? Réponds avec le numéro ou le nom :"));
+      if (pages > 1) await sendText(c, `Page ${page + 1}/${pages} — ${all.length} articles au total. Écrivez « suite » pour voir la suite${page > 0 ? ", « retour » pour revenir" : ""}, ou directement le nom de l'article.`);
       return;
     }
     case "variants": {
@@ -125,6 +132,17 @@ export async function handleOrderStep(c: Ctx, text: string) {
 
   switch (o.step) {
     case "item": {
+      if (/^(suite|suivant|plus|encore|page suivante|voir plus)$/.test(n)) {
+        const pages = Math.max(1, Math.ceil(list.length / ORDER_PAGE_SIZE));
+        o.page = ((o.page ?? 0) + 1) % pages;
+        await promptStep(c);
+        return;
+      }
+      if (/^(retour|precedent|page precedente)$/.test(n)) { o.page = Math.max(0, (o.page ?? 0) - 1); await promptStep(c); return; }
+      if (/\b(toutes?|tous|tout le catalogue|tout le stock|l'?ensemble des articles)\b/.test(n) && !findItemByName(text, list)) {
+        await sendText(c, Y(c, "Avec plaisir ! Je prends les articles un par un : choisissez le premier (numéro ou nom), puis je vous proposerai d'ajouter les suivants. Pour une grosse commande, écrivez « commerçant ».", "Avec plaisir ! Je prends les articles un par un : choisis le premier (numéro ou nom), puis je te proposerai d'ajouter les suivants. Pour une grosse commande, écris « commerçant »."));
+        return;
+      }
       const idx = pickNumber(text, (c.state.shown ?? []).length);
       let item: CatalogItem | null = null;
       if (idx !== null && c.state.shown) item = list.find((i) => i.id === c.state.shown![idx]) ?? null;

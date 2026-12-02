@@ -57,6 +57,8 @@ export function searchItems(text: string, items: CatalogItem[], limit = 5): Item
 
 /** Retrouve UN article désigné par son nom (ex. « la robe wax rouge ») : seulement si un article domine nettement. */
 export function findItemByName(text: string, items: CatalogItem[]): CatalogItem | null {
+  const byLink = findItemByLink(text, items);
+  if (byLink) return byLink;
   const res = searchItems(text, items, 3);
   if (!res.length) return null;
   if (res.length === 1 || res[0].score - res[1].score >= 0.15) return res[0].item;
@@ -67,4 +69,31 @@ export const isInStock = (it: CatalogItem) => it.isAvailable && (it.stockQuantit
 
 export function uniqueCategories(items: CatalogItem[]): string[] {
   return [...new Set(items.map((i) => (i.category ?? "").trim()).filter(Boolean))];
+}
+
+const slugifyName = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+/**
+ * Le client colle le lien d'une fiche produit du site (…/produits/<nom>-<6 premiers caractères de l'id>).
+ * On retrouve l'article exact grâce à ce suffixe, sans deviner par les mots.
+ */
+export function findItemByLink(text: string, items: CatalogItem[]): CatalogItem | null {
+  const urls = text.match(/https?:\/\/[^\s]+/gi);
+  if (!urls) return null;
+  for (const u of urls) {
+    const m = u.match(/\/produits\/([^/?#\s]+)/i);
+    if (!m) continue;
+    let slug = m[1].toLowerCase();
+    try { slug = decodeURIComponent(slug); } catch { /* garde tel quel */ }
+    const suffix = slug.match(/-([0-9a-f]{6})$/)?.[1];
+    if (suffix) {
+      const hit = items.find((it) => it.id.toLowerCase().startsWith(suffix) && slugifyName(it.name) === slug.slice(0, -7));
+      if (hit) return hit;
+      const loose = items.filter((it) => it.id.toLowerCase().startsWith(suffix));
+      if (loose.length === 1) return loose[0];
+    }
+    const byName = items.find((it) => slugifyName(it.name) === slug);
+    if (byName) return byName;
+  }
+  return null;
 }
