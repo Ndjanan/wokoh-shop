@@ -5,7 +5,7 @@ import { renderApp } from "./testUtils";
 
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), getPage: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), del: vi.fn() }));
 vi.mock("../lib/api", async (orig) => ({ ...(await orig<typeof import("../lib/api")>()), api: apiMock }));
-const auth = vi.hoisted(() => ({ signInWithOtp: vi.fn(), verifyOtp: vi.fn() }));
+const auth = vi.hoisted(() => ({ signInWithOtp: vi.fn(), verifyOtp: vi.fn(), signInWithPassword: vi.fn() }));
 vi.mock("../lib/supabase", () => ({ supabase: { auth }, isSupabaseConfigured: true, authPhoneEnabled: true }));
 
 import { ApiClientError } from "../lib/api";
@@ -93,7 +93,7 @@ describe("Connexion", () => {
     renderApp(<LoginPage />, { auth: { session: null } });
     await userEvent.type(screen.getByLabelText(/adresse e-mail/i), "Awa@Exemple.com");
     await userEvent.click(screen.getByRole("button", { name: /recevoir mon code/i }));
-    await waitFor(() => expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: "awa@exemple.com" }));
+    await waitFor(() => expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: "awa@exemple.com", options: { emailRedirectTo: expect.stringContaining("http") } }));
     await userEvent.type(await screen.findByLabelText(/code reçu/i), "123456");
     await userEvent.click(screen.getByRole("button", { name: /me connecter/i }));
     expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "awa@exemple.com", token: "123456", type: "email" });
@@ -114,5 +114,15 @@ describe("Connexion", () => {
     await userEvent.type(screen.getByLabelText(/numéro de téléphone/i), "677 12 34 56");
     await userEvent.click(screen.getByRole("button", { name: /recevoir mon code/i }));
     await waitFor(() => expect(auth.signInWithOtp).toHaveBeenCalledWith({ phone: "+237677123456" }));
+  });
+
+  it("mot de passe (secours admin) : connecte avec e-mail + mot de passe", async () => {
+    auth.signInWithPassword.mockResolvedValue({ error: null });
+    renderApp(<LoginPage />, { auth: { session: null } });
+    await userEvent.click(screen.getByRole("tab", { name: /mot de passe/i }));
+    await userEvent.type(screen.getByLabelText(/adresse e-mail/i), "Admin@Exemple.com");
+    await userEvent.type(screen.getByLabelText(/^mot de passe$/i), "secret-123");
+    await userEvent.click(screen.getByRole("button", { name: /me connecter/i }));
+    await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: "admin@exemple.com", password: "secret-123" }));
   });
 });

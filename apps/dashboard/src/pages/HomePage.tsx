@@ -8,8 +8,8 @@ import { ORDER_STATUS_LABEL_FR } from "../lib/shared";
 
 function Stat({ to, icon, value, label }: { to: string; icon: React.ReactNode; value: number; label: string }) {
   return (
-    <Link to={to} className="card flex flex-col gap-1">
-      <span className="text-brand-700">{icon}</span>
+    <Link to={to} className="card flex flex-col gap-1 hover:-translate-y-1 hover:shadow-soft">
+      <span className="mb-1 grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-brand-200 bg-white text-brand-700">{icon}</span>
       <strong className="text-3xl font-extrabold leading-none">{value}</strong>
       <span className="text-sm font-medium text-slate-700">{label}</span>
     </Link>
@@ -24,11 +24,15 @@ export default function HomePage() {
 
   return (
     <>
-      <p className="text-sm font-semibold uppercase tracking-wide text-slate-600">{fmtDayLong(new Date())}</p>
-      <h1 className="mb-4 text-2xl font-extrabold">Bonjour, {me?.business?.business_name} 👋</h1>
+      {/* Bandeau dégradé bleu : même langage visuel que les bandeaux du site vitrine */}
+      <div className="hero-grad relative mb-4 overflow-hidden rounded-[20px] px-6 py-6 text-white">
+        <span aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
+        <p className="relative text-sm font-bold text-[#A9C3FF]">{fmtDayLong(new Date())}</p>
+        <h1 className="relative mt-1 text-3xl font-extrabold leading-tight">Bonjour, {me?.business?.business_name} 👋</h1>
+      </div>
 
       {ob && !ob.done && (
-        <Link to="/demarrage" className="mb-4 flex items-center gap-3 rounded-2xl bg-brand-700 p-4 text-white">
+        <Link to="/demarrage" className="mb-4 flex items-center gap-3 rounded-2xl bg-navy p-4 text-white transition hover:bg-brand-800">
           <div className="min-w-0 flex-1"><b className="block text-lg">Terminez la configuration</b><span>{ob.completed} étapes sur {ob.total} faites — il en reste {ob.total - ob.completed}.</span></div>
           <ChevronRight />
         </Link>

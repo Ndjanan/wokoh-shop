@@ -19,6 +19,8 @@ enabled = true
 
 [vars]
 APP_ENV = "prod"
+# Nom affiché dans le tableau de bord /admin (même nom que le site).
+BRAND_NAME = "Wokoh Shop"
 # Entreprise servie par CE déploiement. Toute requête est confinée à cet identifiant.
 BUSINESS_ID = "e0842447-2f2b-4e1a-a33b-23d177fe8ab9"
 SUPABASE_URL = "https://etzipgnjxvmagccyqdlq.supabase.co"

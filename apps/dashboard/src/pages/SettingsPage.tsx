@@ -107,7 +107,7 @@ export default function SettingsPage() {
           <Field label="Message d'accueil" error={errors.welcome_message}>{(id, d) => <textarea id={id} aria-describedby={d} className="input min-h-[90px] py-2" maxLength={500} value={f.welcome_message} onChange={(e) => up("welcome_message", e.target.value)} />}</Field>
           <fieldset><legend className="label">Façon de parler</legend><div className="grid gap-2">{TONES.map((t) => (
             <label key={t.v} className={`flex min-h-[56px] cursor-pointer items-start gap-3 rounded-xl border-2 p-3 ${f.tone === t.v ? "border-brand-700 bg-brand-50" : "border-slate-200"}`}>
-              <input type="radio" name="tone" className="mt-1 h-5 w-5 accent-[#c2410c]" checked={f.tone === t.v} onChange={() => up("tone", t.v)} /><span><b className="block">{t.label}</b><span className="text-sm text-slate-700">{t.example}</span></span></label>))}</div></fieldset>
+              <input type="radio" name="tone" className="mt-1 h-5 w-5 accent-[#1F5BFF]" checked={f.tone === t.v} onChange={() => up("tone", t.v)} /><span><b className="block">{t.label}</b><span className="text-sm text-slate-700">{t.example}</span></span></label>))}</div></fieldset>
         </section>}
 
         <section className="card space-y-3"><h2 className="text-lg font-bold">Ce que l'assistant peut faire</h2>
