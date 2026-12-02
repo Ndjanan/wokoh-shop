@@ -64,9 +64,10 @@ export function createSupabaseWhatsappStore(db: SupabaseClient): WhatsappStore {
     },
     async insertWebhookEvent(provider, eventId, payload) {
       // ignoreDuplicates => ON CONFLICT DO NOTHING ; select() renvoie [] en cas de doublon.
+      // ATTENTION : la contrainte unique de la table porte sur `event_id` SEUL (pas sur provider+event_id) : onConflict doit la nommer exactement.
       const { data, error } = await db
         .from("webhook_events")
-        .upsert({ provider, event_id: eventId, payload }, { onConflict: "provider,event_id", ignoreDuplicates: true })
+        .upsert({ provider, event_id: eventId, payload }, { onConflict: "event_id", ignoreDuplicates: true })
         .select("id");
       if (error) throw new Error(`Supabase: ${error.message}`);
       if (data && data.length > 0) return { inserted: true, processed: false };
