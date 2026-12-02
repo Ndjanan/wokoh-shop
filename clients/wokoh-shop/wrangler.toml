@@ -1,0 +1,50 @@
+# =============================================================================
+# Worker d'UN client — généré par `npm run new-client` (ne pas copier à la main).
+# Un client = UN Worker qui sert le site (/), le tableau de bord (/admin/) et l'API, + un KV et une file, ses propres secrets.
+# AUCUN secret ici (non secret seulement). Secrets : voir clients/<slug>/NEXT_STEPS.md.
+# Les marqueurs {{...}} sont remplacés par scripts/new-client.mjs.
+# =============================================================================
+name = "wokoh-shop"
+main = "../../apps/api/src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Fichiers statiques construits par `npm run build:all` (site à la racine, tableau de bord sous /admin/).
+[assets]
+directory = "../../.build/public"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+[vars]
+APP_ENV = "prod"
+# Entreprise servie par CE déploiement. Toute requête est confinée à cet identifiant.
+BUSINESS_ID = "e0842447-2f2b-4e1a-a33b-23d177fe8ab9"
+SUPABASE_URL = "https://etzipgnjxvmagccyqdlq.supabase.co"
+# Clé « anon / publishable » de Supabase : PUBLIQUE par conception (jamais la clé service_role).
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0emlwZ25qeHZtYWdjY3lxZGxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNTk1OTEsImV4cCI6MjExMTczNTU5MX0.ef1R8hKktxZrCDTekJfER2FwiATEfJ_SMSeyADlVba4"
+# Origines autorisées, séparées par des virgules : la 1re est l'adresse du site (le tableau de bord est sur la même adresse, sous /admin/).
+CORS_ORIGIN = "https://wokoh-shop.viro9543.workers.dev"
+PUBLIC_DASHBOARD_URL = "https://wokoh-shop.viro9543.workers.dev/admin"
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "40fc7ba3bf1e462e968c02c55764b2aa"
+
+[[queues.producers]]
+binding = "INCOMING_MESSAGES"
+queue = "wokoh-shop-incoming"
+
+[[queues.consumers]]
+queue = "wokoh-shop-incoming"
+max_batch_size = 10
+max_batch_timeout = 2
+max_retries = 3
+dead_letter_queue = "wokoh-shop-incoming-dlq"
+
+[triggers]
+crons = ["*/15 * * * *", "0 3 * * *"]

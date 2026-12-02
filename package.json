@@ -15,6 +15,7 @@
     "build": "npm run build:site && npm --workspace apps/dashboard run build && npm --workspace apps/api run typecheck",
     "dev:site": "npm --workspace apps/site run dev",
     "build:site": "npm --workspace apps/site run build",
+    "build:all": "node scripts/build-all.mjs",
     "new-client": "node scripts/new-client.mjs",
     "deploy-client": "node scripts/deploy-client.mjs",
     "test:scripts": "vitest run --config tests/scripts/vitest.config.ts",

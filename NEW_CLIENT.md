@@ -12,34 +12,19 @@ Même dépôt, même Supabase ; chaque client a son propre déploiement, ses pro
 | Catalogue, FAQ, horaires, bot | **tableau de bord du client** (aucun code) |
 | Textes légaux (CGV, confidentialité) | `apps/site/src/pages/cgv.astro`, `confidentialite.astro` (modèles à faire valider) |
 
+## Architecture simple : UN Worker par client
+Un seul Worker Cloudflare (nom = le slug) sert le site (`/`), le tableau de bord (`/admin/`), l'API et les webhooks WhatsApp, et lance les tâches planifiées. Une seule adresse, pas de CORS, un seul déploiement. Ressources : 1 KV et 1 file (+ sa file d'erreurs).
+
 ## Étapes
-**0. Une seule fois pour tous vos clients** : projet Supabase créé, migrations appliquées (`supabase db push`), compte Cloudflare, `npx wrangler login`.
-
-**1. Créer l'entreprise et le dossier client**
-```bash
-export SUPABASE_SERVICE_ROLE_KEY=...        # dans votre shell uniquement, jamais dans un fichier
-npm run new-client -- --slug maison-kalia --name "Maison Kalia" \
-  --owner-email proprietaire@exemple.cm --city Yaoundé \
-  --supabase-url https://xxxx.supabase.co \
-  --site-url https://maison-kalia.pages.dev --dashboard-url https://maison-kalia-admin.pages.dev
-```
-(`--dry-run` pour simuler.) Le script crée l'entreprise (fonction SQL `provision_business`, idempotente), génère `clients/maison-kalia/` et `NEXT_STEPS.md`.
-
-**2. Ressources Cloudflare et secrets** : suivre `clients/<slug>/NEXT_STEPS.md` (KV, file, secrets dont **la clé Zernio propre au client**).
-
-**3. Personnaliser** `site.config.ts`, `theme.css`, `public/`.
-
-**4. Déployer**
-```bash
-npm run deploy-client -- --slug maison-kalia --dry-run   # vérifier
-npm run deploy-client -- --slug maison-kalia              # Worker + site + tableau de bord
-```
-
-**5. Connecter WhatsApp** : voir `docs/ZERNIO_CLIENT.md`.
-
-**6. Remise au client** : il ouvre le tableau de bord, se connecte **avec l'e-mail donné à `--owner-email`** (vérifié par Supabase Auth) ; il devient automatiquement *owner* de SON entreprise. Il crée catalogue et FAQ, active le bot.
-
-**7. Mettre à jour le site après un changement de catalogue** : le site est statique et lu au build. Créez un *Deploy Hook* Cloudflare Pages et appelez-le (ou relancez `deploy-client --only site`).
+1. **Supabase (une fois pour tous les clients)** : exécuter `supabase/migrations/*.sql` dans le SQL Editor.
+2. **Entreprise** : dans le SQL Editor, `select public.provision_business('slug','Nom','email-proprio','boutique','+237…','Ville');` → BUSINESS_ID. (Ou `npm run new-client -- --slug … --name … --owner-email … --supabase-url … --supabase-anon-key … --site-url https://<slug>.<sous-domaine>.workers.dev`.)
+3. **Dossier client** `clients/<slug>/` (wrangler.toml, site.config.ts, theme.css, public/) : voir `NEXT_STEPS.md` généré.
+4. **Cloudflare** : créer le KV et les 2 files ; compléter KV et SUPABASE_ANON_KEY dans `clients/<slug>/wrangler.toml`.
+5. **Déployer** : connecter le dépôt GitHub au Worker `<slug>` ; Build command `npm run build:all`, Deploy command `npx wrangler deploy -c clients/<slug>/wrangler.toml`. (CLI : `npm run deploy-client -- --slug <slug>`.)
+6. **Secrets** (Worker → Settings → Variables and Secrets) : `SUPABASE_SERVICE_ROLE_KEY`, `ZERNIO_API_KEY`, `ZERNIO_WEBHOOK_SECRET` (l'IA utilise Workers AI : aucune clé).
+7. **WhatsApp** : voir `docs/ZERNIO_CLIENT.md` (webhook `https://<worker>/webhooks/zernio`).
+8. **Remise au client** : il ouvre `https://<worker>/admin`, se connecte avec l'e-mail du propriétaire, crée catalogue et FAQ, active le bot.
+9. **Après un changement de catalogue** : relancer un build (bouton « Retry build » ou Deploy hook Cloudflare) : le site est statique et lu au build. Au 1er déploiement l'API n'existe pas encore : le site est construit avec les données de démonstration, il suffit de relancer le build ensuite.
 
 ## Importer un catalogue
 Depuis le tableau de bord (ajout produit par produit). L'import CSV en masse n'est **pas encore implémenté** — voir « Limites » dans le README.

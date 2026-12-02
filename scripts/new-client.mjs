@@ -3,7 +3,7 @@
  * Crée un nouveau client sur la plateforme (même Supabase, déploiement indépendant).
  *
  *   npm run new-client -- --slug maison-kalia --name "Maison Kalia" --owner-email boss@kalia.cm \
- *        --supabase-url https://xxxx.supabase.co --site-url https://kalia.pages.dev --dashboard-url https://kalia-admin.pages.dev
+ *        --supabase-url https://xxxx.supabase.co --supabase-anon-key eyJ... --site-url https://kalia.workers.dev
  *   npm run new-client -- --slug demo --name Demo --owner-email a@b.c --dry-run        (aucun appel réseau, aucun fichier écrit)
  *
  * Ce que fait le script :
@@ -40,7 +40,7 @@ export function validate(o) {
   if (!o.slug || !SLUG_RE.test(o.slug)) errors.push('--slug obligatoire : lettres minuscules, chiffres et tirets (ex. maison-kalia).');
   if (!o.name || o.name.trim().length < 2) errors.push('--name obligatoire (nom de l\'entreprise).');
   if (!o['owner-email'] || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o['owner-email'])) errors.push('--owner-email obligatoire (e-mail du propriétaire : il sera rattaché à sa première connexion).');
-  for (const k of ['supabase-url', 'site-url', 'dashboard-url']) if (o[k] && !/^https?:\/\/[^\s]+$/.test(o[k])) errors.push(`--${k} doit être une URL http(s).`);
+  for (const k of ['supabase-url', 'site-url']) if (o[k] && !/^https?:\/\/[^\s]+$/.test(o[k])) errors.push(`--${k} doit être une URL http(s).`);
   return errors;
 }
 
@@ -55,37 +55,32 @@ export function nextSteps(o, businessId) {
 
 BUSINESS_ID : \`${businessId}\`
 
-## 1. Ressources Cloudflare (une seule fois)
-\`\`\`bash
-npx wrangler kv namespace create ${s}-cache          # copier l'id dans clients/${s}/wrangler.toml (KV_ID)
-npx wrangler queues create ${s}-incoming
-npx wrangler queues create ${s}-incoming-dlq
-\`\`\`
+Un client = UN Worker Cloudflare nommé \`${s}\` : site (/), tableau de bord (/admin/) et API/webhooks.
 
-## 2. Secrets du Worker (jamais dans un fichier du dépôt)
-\`\`\`bash
-cd apps/api
-npx wrangler secret put SUPABASE_ANON_KEY            -c ../../clients/${s}/wrangler.toml
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY    -c ../../clients/${s}/wrangler.toml
-npx wrangler secret put ZERNIO_API_KEY               -c ../../clients/${s}/wrangler.toml   # clé Zernio PROPRE à ce client
-npx wrangler secret put ZERNIO_WEBHOOK_SECRET        -c ../../clients/${s}/wrangler.toml   # secret de webhook PROPRE à ce client
-npx wrangler secret put FREELLM_API_KEY              -c ../../clients/${s}/wrangler.toml
-\`\`\`
+## 1. Cloudflare (tableau de bord web, une seule fois)
+- Storage & databases → KV → créer \`${s}-cache\`, copier son ID dans \`clients/${s}/wrangler.toml\` (REPLACE_WITH_KV_ID).
+- Queues → créer \`${s}-incoming\` et \`${s}-incoming-dlq\`.
 
-## 3. Déployer
-\`\`\`bash
-npm run deploy-client -- --slug ${s} --dry-run   # vérifier les commandes
-npm run deploy-client -- --slug ${s}
-\`\`\`
+## 2. Fichier clients/${s}/wrangler.toml (seules valeurs à compléter)
+KV (étape 1) et SUPABASE_ANON_KEY (clé publique Supabase). L'IA est Workers AI (déjà branché, aucune clé).
 
-## 4. Webhook Zernio
-URL à saisir dans le compte Zernio de ce client : \`https://${s}-api.<votre-sous-domaine>.workers.dev/webhooks/zernio\`
+## 3. Déployer (connecté à GitHub : un push suffit)
+Workers & Pages → le Worker \`${s}\` → Settings → Build :
+- Build command  : \`npm run build:all\`
+- Deploy command : \`npx wrangler deploy -c clients/${s}/wrangler.toml\`
+(En ligne de commande : \`npm run deploy-client -- --slug ${s}\`.)
 
-## 5. Personnaliser (seuls fichiers à modifier)
+## 4. Secrets (Worker → Settings → Variables and Secrets → type « Secret »)
+SUPABASE_SERVICE_ROLE_KEY, ZERNIO_API_KEY (clé Zernio PROPRE à ce client), ZERNIO_WEBHOOK_SECRET.
+
+## 5. Webhook Zernio
+URL à saisir dans le compte Zernio de ce client : \`${o['site-url'] || 'https://<votre-worker>.workers.dev'}/webhooks/zernio\`
+
+## 6. Personnaliser (seuls fichiers à modifier)
 - \`clients/${s}/site.config.ts\` : nom, couleurs, WhatsApp, adresse, horaires
-- \`clients/${s}/theme.css\` : apparence (polices, arrondis...)
-- \`clients/${s}/public/\` : logo, favicon, images fixes (copiés dans le site au déploiement)
-- Catalogue, FAQ, horaires : depuis le tableau de bord du client (rien à coder)
+- \`clients/${s}/theme.css\` : apparence
+- \`clients/${s}/public/\` : logo, favicon, images fixes
+- Catalogue, FAQ, horaires : depuis le tableau de bord (/admin) ; relancer un build pour mettre à jour le site.
 `;
 }
 
@@ -122,9 +117,8 @@ export async function run(argv, env = process.env, log = console.log) {
   const vars = {
     SLUG: o.slug, BUSINESS_ID: businessId,
     SUPABASE_URL: o['supabase-url'] || env.SUPABASE_URL || 'https://REPLACE.supabase.co',
-    SITE_URL: o['site-url'] || `https://${o.slug}.pages.dev`,
-    DASHBOARD_URL: o['dashboard-url'] || `https://${o.slug}-admin.pages.dev`,
-    FREELLM_BASE_URL: o['freellm-base-url'] || 'https://REPLACE_WITH_LLM_BASE_URL/v1',
+    SITE_URL: (o['site-url'] || `https://${o.slug}.workers.dev`).replace(/\/+$/, ''),
+    SUPABASE_ANON_KEY: o['supabase-anon-key'] || 'REPLACE_WITH_SUPABASE_ANON_KEY',
     KV_ID: 'REPLACE_WITH_KV_ID'
   };
   const wrangler = renderTemplate(readFileSync(join(ROOT, 'deploy/wrangler.client.template.toml'), 'utf8'), vars);

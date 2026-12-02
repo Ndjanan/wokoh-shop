@@ -8,3 +8,4 @@ dist/
 !.env.example
 clients/*/.dev.vars
 *.tsbuildinfo
+.build/

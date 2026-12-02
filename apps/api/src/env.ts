@@ -44,6 +44,8 @@ export interface Bindings {
   AI: Ai;
   /** KV : rate limiting, caches courts. */
   CACHE: KVNamespace;
+  /** Fichiers statiques du client (site vitrine à la racine, tableau de bord sous /admin/). */
+  ASSETS?: Fetcher;
   /** R2 optionnel. Par défaut on utilise Supabase Storage ; ne pas dépendre de ce binding. */
   IMAGES?: R2Bucket;
 }

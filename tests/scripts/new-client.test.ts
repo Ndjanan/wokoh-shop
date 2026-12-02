@@ -40,12 +40,13 @@ describe('new-client', () => {
     const toml = readFileSync(new URL('../../clients/test-client-zz/wrangler.toml', import.meta.url), 'utf8');
     const steps = readFileSync(new URL('../../clients/test-client-zz/NEXT_STEPS.md', import.meta.url), 'utf8');
     expect(toml).toContain(`BUSINESS_ID = "${UUID}"`);
-    expect(toml).toContain('name = "test-client-zz-api"');
+    expect(toml).toContain('name = "test-client-zz"');
     expect(toml).toContain('queue = "test-client-zz-incoming"');
     expect(toml + steps + JSON.stringify(r)).not.toContain(KEY);
     expect(toml).not.toMatch(/\{\{[A-Z_]+\}\}/);
     // les secrets ne sont jamais des [vars]
     expect(toml).not.toMatch(/ZERNIO_API_KEY|SERVICE_ROLE|FREELLM_API_KEY/);
+    expect(toml).toContain('binding = "ASSETS"');
     expect(steps).toContain('ZERNIO_API_KEY');
     const cfg = readFileSync(new URL('../../clients/test-client-zz/site.config.ts', import.meta.url), 'utf8');
     expect(cfg).toContain("businessName: 'Test Client'");
@@ -67,16 +68,17 @@ describe('new-client', () => {
 });
 
 describe('deploy-client', () => {
-  const toml = `BUSINESS_ID = "${UUID}"\nSUPABASE_URL = "https://abc.supabase.co"\nCORS_ORIGIN = "https://site.test,https://admin.test"\nPUBLIC_DASHBOARD_URL = "https://admin.test"\nid = "kv123"`;
-  it('planifie Worker + site + tableau de bord avec les bonnes variables', () => {
-    const p = plan('kalia', toml, undefined);
-    expect(p.steps.map((s: any) => s.label)).toHaveLength(3);
-    const site = p.steps.find((s: any) => s.cwd === 'apps/site');
-    expect(site.env.SITE_URL).toBe('https://site.test');
-    expect(site.cmd).toContain('kalia-site');
+  const toml = `name = "kalia"\nBUSINESS_ID = "${UUID}"\nSUPABASE_URL = "https://abc.supabase.co"\nSUPABASE_ANON_KEY = "anon-public"\nCORS_ORIGIN = "https://site.test"\nid = "kv123"`;
+  it("planifie UN build puis UN déploiement de Worker", () => {
+    const p = plan('kalia', toml);
+    expect(p.steps).toHaveLength(2);
+    expect(p.steps[0].cmd).toContain('scripts/build-all.mjs');
+    expect(p.steps[1].cmd).toEqual(['npx', 'wrangler', 'deploy', '-c', 'clients/kalia/wrangler.toml']);
+    expect(p.siteUrl).toBe('https://site.test');
   });
-  it('refuse un fichier incomplet ou un KV non créé', () => {
-    expect(() => plan('kalia', 'name = "x"', undefined)).toThrow('variables manquantes');
-    expect(() => plan('kalia', toml + '\nid = "REPLACE_WITH_KV_ID"', undefined)).toThrow('KV_ID');
+  it('refuse un fichier incomplet, une clé anon ou un KV non renseignés', () => {
+    expect(() => plan('kalia', 'name = "x"')).toThrow('à renseigner');
+    expect(() => plan('kalia', toml.replace('anon-public', 'REPLACE_WITH_SUPABASE_ANON_KEY'))).toThrow('SUPABASE_ANON_KEY');
+    expect(() => plan('kalia', toml + '\nid = "REPLACE_WITH_KV_ID"')).toThrow('KV');
   });
 });

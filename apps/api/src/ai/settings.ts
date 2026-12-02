@@ -25,12 +25,14 @@ export const DEFAULT_WORKERS_MODELS: WorkersModels = {
  */
 export const DEFAULT_PROVIDERS: ProviderConfig[] = [
   {
+    // Désactivé par défaut : le modèle de base est Workers AI (ci-dessous, sans compte ni clé externes).
+    // Pour ajouter un fournisseur compatible OpenAI : enabled: true + secrets FREELLM_BASE_URL / FREELLM_API_KEY.
     name: 'freellm', kind: 'openai_compatible', model: 'auto', // À VÉRIFIER (doc freellm) : alias de modèle
-    weight: 1, tier: 0, enabled: true, timeoutMs: 12000, maxRetries: 1
+    weight: 1, tier: 0, enabled: false, timeoutMs: 12000, maxRetries: 1
   },
   {
     name: 'workers-ai-llama', kind: 'workers_ai', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-    weight: 1, tier: 1, enabled: true, timeoutMs: 15000, maxRetries: 1
+    weight: 1, tier: 0, enabled: true, timeoutMs: 15000, maxRetries: 1
   },
   {
     name: 'workers-ai-mistral', kind: 'workers_ai', model: '@cf/mistralai/mistral-small-3.1-24b-instruct',

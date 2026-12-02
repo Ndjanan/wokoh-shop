@@ -1,13 +1,18 @@
 # =============================================================================
 # Worker d'UN client — généré par `npm run new-client` (ne pas copier à la main).
-# Un client = un Worker, une file, un KV, deux projets Pages (site + tableau de bord), ses propres secrets.
+# Un client = UN Worker qui sert le site (/), le tableau de bord (/admin/) et l'API, + un KV et une file, ses propres secrets.
 # AUCUN secret ici (non secret seulement). Secrets : voir clients/<slug>/NEXT_STEPS.md.
 # Les marqueurs {{...}} sont remplacés par scripts/new-client.mjs.
 # =============================================================================
-name = "{{SLUG}}-api"
+name = "{{SLUG}}"
 main = "../../apps/api/src/index.ts"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
+
+# Fichiers statiques construits par `npm run build:all` (site à la racine, tableau de bord sous /admin/).
+[assets]
+directory = "../../.build/public"
+binding = "ASSETS"
 
 [observability]
 enabled = true
@@ -17,10 +22,11 @@ APP_ENV = "prod"
 # Entreprise servie par CE déploiement. Toute requête est confinée à cet identifiant.
 BUSINESS_ID = "{{BUSINESS_ID}}"
 SUPABASE_URL = "{{SUPABASE_URL}}"
-# Origines autorisées (site vitrine + tableau de bord), séparées par des virgules.
-CORS_ORIGIN = "{{SITE_URL}},{{DASHBOARD_URL}}"
-PUBLIC_DASHBOARD_URL = "{{DASHBOARD_URL}}"
-FREELLM_BASE_URL = "{{FREELLM_BASE_URL}}"
+# Clé « anon / publishable » de Supabase : PUBLIQUE par conception (jamais la clé service_role).
+SUPABASE_ANON_KEY = "{{SUPABASE_ANON_KEY}}"
+# Origines autorisées, séparées par des virgules : la 1re est l'adresse du site (le tableau de bord est sur la même adresse, sous /admin/).
+CORS_ORIGIN = "{{SITE_URL}}"
+PUBLIC_DASHBOARD_URL = "{{SITE_URL}}/admin"
 
 [ai]
 binding = "AI"
