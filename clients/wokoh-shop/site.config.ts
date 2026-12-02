@@ -5,10 +5,10 @@ import type { ClientSiteConfig } from '../../apps/site/src/config/client';
 const config: Partial<ClientSiteConfig> = {
   businessName: 'Wokoh Shop',
   slug: 'wokoh-shop',
-  tagline: 'Votre accroche en une phrase.',
-  description: 'Décrivez votre entreprise en deux phrases (utilisé par Google et les réseaux sociaux).',
-  primaryColor: '#F97316',
-  secondaryColor: '#EA580C',
+  tagline: 'La mode à votre portée !',
+  description: 'Mode femme, enfants et hommes, jupes en jean, sandales et lingerie. Vêtements tendance, de qualité, pour toutes les occasions. Commande simple sur WhatsApp.',
+  primaryColor: '#1F5BFF',
+  secondaryColor: '#1648D6',
   websiteUrl: 'https://wokoh-shop.viro9543.workers.dev',
   whatsappNumber: '237600000000', // format 237XXXXXXXXX, sans + ni espace  ← À REMPLACER
   email: 'contact@exemple.cm',

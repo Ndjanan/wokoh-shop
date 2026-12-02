@@ -246,3 +246,4 @@ header.hd{transition:box-shadow .25s,background .25s}header.hd.sc{box-shadow:0 8
 .badge.bump{animation:bump .4s}
 @media(prefers-reduced-motion:reduce){.rvl{opacity:1;transform:none}.stage,.hero::before,.stage .im img,.bn,.nl,.ph{animation:none!important}}
 .rvl.in{transition-delay:0s}.card.rvl.in{transition:box-shadow .2s,transform .25s}
+.info .lead{white-space:pre-line}

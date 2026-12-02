@@ -7,8 +7,8 @@ const config: Partial<ClientSiteConfig> = {
   slug: '{{SLUG}}',
   tagline: 'Votre accroche en une phrase.',
   description: 'Décrivez votre entreprise en deux phrases (utilisé par Google et les réseaux sociaux).',
-  primaryColor: '#F97316',
-  secondaryColor: '#EA580C',
+  primaryColor: '#1F5BFF',
+  secondaryColor: '#1648D6',
   websiteUrl: '{{SITE_URL}}',
   whatsappNumber: '237600000000', // format 237XXXXXXXXX, sans + ni espace  ← À REMPLACER
   email: 'contact@exemple.cm',

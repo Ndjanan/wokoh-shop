@@ -16,4 +16,4 @@ Test local : `cd apps/site && CLIENT_SLUG=<slug> npm run dev`.
 ## Panier et offres
 - Le panier est dans le navigateur du visiteur ; « Commander sur WhatsApp » envoie la liste des articles, les quantités et le total dans un message prérempli.
 - La section « Offres à durée limitée » affiche les produits qui ont un `oldPrice` (ancien prix) dans `src/data/products.ts`. Avec le catalogue du tableau de bord (API), il n'y a pas d'ancien prix : la section est masquée.
-- Les photos de démonstration (`apps/site/public/demo/produits/`) sont des photos de démonstration. Dans `src/data/products.ts`, `price: 0` s'affiche « Prix sur demande » (le panier le signale « à confirmer » dans le message WhatsApp) : renseignez les prix en FCFA. Avec le catalogue du tableau de bord, les photos et les prix viennent de la base.
+- Les articles viennent du catalogue du tableau de bord (Supabase). `apps/site/public/demo/produits/` ne garde que les 4 photos de la page d'accueil (bandeau et bannières) ; leurs chemins sont dans `clients/<slug>/site.config.ts`.
